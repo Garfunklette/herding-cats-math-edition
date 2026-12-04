@@ -1,5 +1,8 @@
 <script>
-  import RegroupingWorkshop from "./lib/RegroupingWorkshop.svelte";
+  import RescueMission from "./routes/RescueMission.svelte";
+  import Home from "./routes/Home.svelte";
 </script>
 
-<RegroupingWorkshop />
+<RescueMission />
+
+<Home />
