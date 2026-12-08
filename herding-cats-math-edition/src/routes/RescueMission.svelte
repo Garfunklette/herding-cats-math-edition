@@ -1,7 +1,7 @@
 <script>
-  import { generateSubtractionProblem } from "../lib/math/problem-generator.js";
+  import { getGameState } from "../lib/game/game-state.svelte.js";
 
-  const { firstNumber, secondNumber } = generateSubtractionProblem();
+  let game = $derived(getGameState());
 </script>
 
 <svelte:head>
@@ -11,12 +11,23 @@
 <section class="rescue-mission">
   <header>
     <h1>Rescue Mission</h1>
-    <p>Solve $state({firstNumber}) - $state({secondNumber})!</p>
+
+    {#if game.currentMission}
+      <p>{game.currentMission.name}</p>
+    {/if}
   </header>
-  <div class="problem">
-    <span>{firstNumber} - {secondNumber}</span>
-    <p>
-      Use your math skills to navigate through challenges and rescue the kitten.
-    </p>
-  </div>
+
+  {#if game.currentProblem}
+    <div class="problem">
+      <h2>
+        {game.currentProblem.firstNumber} - {game.currentProblem.secondNumber}
+      </h2>
+      <p>
+        Use your math skills to navigate through challenges and rescue the
+        kitten.
+      </p>
+    </div>
+  {:else}
+    <p>No problem loaded yet.</p>
+  {/if}
 </section>

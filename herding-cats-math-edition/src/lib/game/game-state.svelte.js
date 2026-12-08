@@ -45,21 +45,44 @@ let missionComplete = $state(false);
 
 export function initializeGame() {
   //load or initialize player progress
-  numberFish = $state(0);
-  rescuedCats = $state({});
-  availableMissions = $state({});
-  completedMissions = $state({});
+  numberFish = 0;
+  rescuedCats = {};
+  availableMissions = {};
+  completedMissions = {};
+
+  currentMission = null;
+  currentProblem = null;
+  problemsCompleted = 0;
+  missionComplete = false;
 }
 
 export function startMission(missionId) {
   //open the mission screen
   currentMission = missions.find((m) => m.id === missionId);
-  //reset the problem state
-  currentProblem = null;
+
+  if (!currentMission) {
+    throw new Error(`Mission ${missionId} not found`);
+  }
+
   //get the problem from the problem generator
-  currentProblem = generateSubtractionProblem();
+  currentProblem = generateSubtractionProblem({
+    regrouping: "required",
+  });
 }
 
 export function generateProblem() {
   return generateSubtractionProblem();
+}
+
+export function getGameState() {
+  return {
+    numberFish,
+    rescuedCats,
+    availableMissions,
+    completedMissions,
+    currentMission,
+    currentProblem,
+    problemsCompleted,
+    missionComplete,
+  };
 }

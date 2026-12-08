@@ -1,8 +1,12 @@
+<script>
+  let { onStartMission } = $props();
+</script>
+
 <svelte:head>
   <title>Home</title>
 </svelte:head>
 
-//home page for selecting mission, collection, or viewing the sanctuary
+<!-- home page for selecting mission, collection, or viewing the sanctuary -->
 
 <section class="home">
   <header>
@@ -13,7 +17,7 @@
     <p>Select a mission, explore the collection, or visit the sanctuary.</p>
 
     <div class="options">
-      <button class="option">Missions</button>
+      <button class="option" onclick={onStartMission}>Missions</button>
       <button class="option">Collection</button>
       <button class="option">Sanctuary</button>
     </div>
