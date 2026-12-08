@@ -40,6 +40,8 @@ let currentMission = $state(null);
 let currentProblem = $state(null);
 let problemsCompleted = $state(0);
 let missionComplete = $state(false);
+let answerFeedback = $state("");
+let answerCorrect = $state(false);
 
 // ------------- Game functions ------------- //
 
@@ -84,5 +86,46 @@ export function getGameState() {
     currentProblem,
     problemsCompleted,
     missionComplete,
+    answerFeedback,
+    answerCorrect,
   };
+}
+
+export function submitAnswer(value) {
+  if (!currentProblem || answerCorrect) return;
+
+  const submittedAnswer = Number(value);
+
+  if (!Number.isInteger(submittedAnswer)) {
+    answerFeedback = "Please enter a whole number.";
+    answerCorrect = false;
+    return;
+  }
+
+  if (submittedAnswer === currentProblem.answer) {
+    answerFeedback = "Great work!  You got it!";
+    answerCorrect = true;
+  } else {
+    answerFeedback = "Not quite.  Take another look!";
+    answerCorrect = false;
+  }
+}
+
+export function completeProblem() {
+  if (!currentProblem || !answerCorrect) return;
+
+  problemsCompleted += 1;
+  answerFeedback = "";
+  answerCorrect = false;
+
+  if (problemsCompleted >= currentMission.problemCount) {
+    completeMission();
+  } else {
+    currentProblem = generateSubtractionProblem();
+  }
+}
+
+export function completeMission() {
+  missionComplete = true;
+  numberFish += 5;
 }

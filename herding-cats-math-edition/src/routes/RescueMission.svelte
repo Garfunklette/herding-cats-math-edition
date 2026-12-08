@@ -1,7 +1,15 @@
 <script>
-  import { getGameState } from "../lib/game/game-state.svelte.js";
+  import {
+    getGameState,
+    submitAnswer,
+    completeProblem,
+  } from "../lib/game/game-state.svelte.js";
+  import { missions } from "../lib/game/missions.js";
 
   let game = $derived(getGameState());
+  let answer = $state("");
+
+  let { onReturnHome } = $props();
 </script>
 
 <svelte:head>
@@ -14,14 +22,46 @@
 
     {#if game.currentMission}
       <p>{game.currentMission.name}</p>
+      <p>
+        Problems completed: {game.problemsCompleted} / {game.currentMission
+          .problemCount}
+      </p>
     {/if}
   </header>
 
-  {#if game.currentProblem}
+  {#if game.missionComplete}
+    <div class="mission-complete">
+      <h2>Mission Complete!</h2>
+      <p>You earned 5 fish!</p>
+      <p>Great work helping the kitten!</p>
+      <button onclick={onReturnHome}> Return Home </button>
+    </div>
+  {:else if game.currentProblem}
     <div class="problem">
       <h2>
         {game.currentProblem.firstNumber} - {game.currentProblem.secondNumber}
       </h2>
+
+      <label for="answer">Your answer:</label>
+      <input id="answer" type="number" bind:value={answer} />
+
+      <button onclick={() => submitAnswer(answer)}>Check Answer</button>
+
+      {#if game.answerFeedback}
+        <p>{game.answerFeedback}</p>
+      {/if}
+
+      {#if game.answerCorrect}
+        <button
+          onclick={() => {
+            answer = "";
+            completeProblem();
+          }}
+        >
+          Next Problem
+        </button>
+      {/if}
+
       <p>
         Use your math skills to navigate through challenges and rescue the
         kitten.

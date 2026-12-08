@@ -14,10 +14,14 @@
     startMission(1);
     currentScreen = "mission";
   }
+
+  function returnHome() {
+    currentScreen = "home";
+  }
 </script>
 
 {#if currentScreen === "home"}
   <Home onStartMission={beginMission} />
 {:else if currentScreen === "mission"}
-  <RescueMission />
+  <RescueMission onReturnHome={returnHome} />
 {/if}
