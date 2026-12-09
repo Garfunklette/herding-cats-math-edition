@@ -2,6 +2,7 @@
   import RescueMission from "./routes/RescueMission.svelte";
   import Home from "./routes/Home.svelte";
   import Sanctuary from "./routes/Sanctuary.svelte";
+  import MissionSelect from "./routes/MissionSelect.svelte";
 
   import {
     startMission,
@@ -13,11 +14,13 @@
   // Initialize the game when the app starts
   initializeGame();
 
-  function beginMission() {
-    console.log("Missions button clicked");
-
-    startMission(1);
+  function beginMission(missionId) {
+    startMission(missionId);
     currentScreen = "mission";
+  }
+
+  function openMissions() {
+    currentScreen = "missions";
   }
 
   function returnHome() {
@@ -25,13 +28,14 @@
   }
 
   function openSanctuary() {
-    console.log("Sanctuary button clicked");
     currentScreen = "sanctuary";
   }
 </script>
 
 {#if currentScreen === "home"}
-  <Home onStartMission={beginMission} onOpenSanctuary={openSanctuary} />
+  <Home onStartMission={openMissions} onOpenSanctuary={openSanctuary} />
+{:else if currentScreen === "missions"}
+  <MissionSelect onSelectMission={beginMission} onReturnHome={returnHome} />
 {:else if currentScreen === "mission"}
   <RescueMission onReturnHome={returnHome} />
 {:else if currentScreen === "sanctuary"}

@@ -26,5 +26,10 @@ export const cats = [
     size: "small",
     description: "Orange tabby with green eyes",
   },
-  { id: 8, name: "Pickles", size: "small", description: "Dark gray and white" },
+  {
+    id: 8,
+    name: "Pickles",
+    size: "small",
+    description: "White with blue eyes",
+  },
 ];

@@ -42,6 +42,7 @@ let problemsCompleted = $state(0);
 let missionComplete = $state(false);
 let answerFeedback = $state("");
 let answerCorrect = $state(false);
+let firstMissionCompletion = $state(false);
 
 // ------------- Game functions ------------- //
 
@@ -49,31 +50,43 @@ export function initializeGame() {
   //load or initialize player progress
   numberFish = 0;
   rescuedCats = {};
-  availableMissions = {};
+  availableMissions = {
+    [missions[0].id]: true,
+  };
   completedMissions = {};
 
   currentMission = null;
   currentProblem = null;
   problemsCompleted = 0;
   missionComplete = false;
+  answerFeedback = "";
+  answerCorrect = false;
+  firstMissionCompletion = false;
 }
 
 export function startMission(missionId) {
   //open the mission screen
-  currentMission = missions.find((m) => m.id === missionId);
+  const mission = missions.find((m) => m.id === missionId);
 
-  if (!currentMission) {
+  if (!mission) {
     throw new Error(`Mission ${missionId} not found`);
   }
 
+  if (!availableMissions[missionId]) {
+    throw new Error(`Mission ${missionId} is locked`);
+  }
+
   //get the problem from the problem generator
-  currentProblem = generateSubtractionProblem({
-    regrouping: "required",
-  });
+  resetMission();
+
+  currentMission = mission;
+  currentProblem = generateProblem();
 }
 
 export function generateProblem() {
-  return generateSubtractionProblem();
+  return generateSubtractionProblem({
+    regrouping: "required",
+  });
 }
 
 export function getGameState() {
@@ -88,11 +101,18 @@ export function getGameState() {
     missionComplete,
     answerFeedback,
     answerCorrect,
+    firstMissionCompletion,
   };
 }
 
 export function submitAnswer(value) {
   if (!currentProblem || answerCorrect) return;
+
+  if (String(value).trim() === "") {
+    answerFeedback = "Please enter a number.";
+    answerCorrect = false;
+    return;
+  }
 
   const submittedAnswer = Number(value);
 
@@ -121,17 +141,34 @@ export function completeProblem() {
   if (problemsCompleted >= currentMission.problemCount) {
     completeMission();
   } else {
-    currentProblem = generateSubtractionProblem();
+    currentProblem = generateProblem();
   }
 }
 
 export function completeMission() {
-  if (missionComplete) return;
+  if (missionComplete || !currentMission) return;
 
   missionComplete = true;
-  numberFish += 5;
 
-  rescueCat(currentMission.cat);
+  const missionId = currentMission.id;
+  firstMissionCompletion = !completedMissions[missionId];
+
+  if (firstMissionCompletion) {
+    completedMissions[missionId] = true;
+    numberFish += currentMission.fishRewardFirst;
+    rescueCat(currentMission.cat);
+
+    //Find and unlock the next mission if it exists
+    const nextMission = missions
+      .filter((mission) => mission.id > missionId)
+      .sort((a, b) => a.id - b.id)[0];
+
+    if (nextMission) {
+      availableMissions[nextMission.id] = true;
+    }
+  } else {
+    numberFish += currentMission.fishRewardRepeat;
+  }
 }
 
 export function rescueCat(cat) {
@@ -140,4 +177,18 @@ export function rescueCat(cat) {
   if (rescuedCats[cat.id]) return;
 
   rescuedCats[cat.id] = cat;
+}
+
+export function resetProblem() {
+  currentProblem = null;
+  answerFeedback = "";
+  answerCorrect = false;
+}
+
+export function resetMission() {
+  currentMission = null;
+  resetProblem();
+  problemsCompleted = 0;
+  missionComplete = false;
+  firstMissionCompletion = false;
 }

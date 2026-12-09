@@ -7,6 +7,8 @@ export const missions = [
     name: "Mission 1",
     habitat: habitats[0],
     cat: cats[0],
+    fishRewardFirst: 5,
+    fishRewardRepeat: 1,
     problemCount: 1,
   },
   {
@@ -14,6 +16,8 @@ export const missions = [
     name: "Mission 2",
     habitat: habitats[0],
     cat: cats[1],
+    fishRewardFirst: 5,
+    fishRewardRepeat: 1,
     problemCount: 5,
   },
   {
@@ -21,6 +25,8 @@ export const missions = [
     name: "Mission 3",
     habitat: habitats[1],
     cat: cats[2],
+    fishRewardFirst: 5,
+    fishRewardRepeat: 1,
     problemCount: 5,
   },
   {
@@ -28,6 +34,8 @@ export const missions = [
     name: "Mission 4",
     habitat: habitats[1],
     cat: cats[3],
+    fishRewardFirst: 5,
+    fishRewardRepeat: 1,
     problemCount: 5,
   },
   {
@@ -35,6 +43,8 @@ export const missions = [
     name: "Mission 5",
     habitat: habitats[2],
     cat: cats[4],
+    fishRewardFirst: 5,
+    fishRewardRepeat: 1,
     problemCount: 5,
   },
   {
@@ -42,6 +52,8 @@ export const missions = [
     name: "Mission 6",
     habitat: habitats[2],
     cat: cats[5],
+    fishRewardFirst: 5,
+    fishRewardRepeat: 1,
     problemCount: 5,
   },
   {
@@ -49,6 +61,8 @@ export const missions = [
     name: "Mission 7",
     habitat: habitats[3],
     cat: cats[6],
+    fishRewardFirst: 5,
+    fishRewardRepeat: 1,
     problemCount: 5,
   },
   {
@@ -56,6 +70,8 @@ export const missions = [
     name: "Mission 8",
     habitat: habitats[3],
     cat: cats[7],
+    fishRewardFirst: 5,
+    fishRewardRepeat: 1,
     problemCount: 5,
   },
 ];

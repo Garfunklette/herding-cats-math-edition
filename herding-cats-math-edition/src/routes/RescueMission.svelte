@@ -10,6 +10,13 @@
   let answer = $state("");
 
   let { onReturnHome } = $props();
+
+  let answerInput = $state();
+
+  $effect(() => {
+    game.currentProblem;
+    answerInput?.focus();
+  });
 </script>
 
 <svelte:head>
@@ -32,12 +39,17 @@
   {#if game.missionComplete}
     <div class="mission-complete">
       <h2>Mission Complete!</h2>
-      <p>You earned 5 fish!</p>
+      {#if game.firstMissionCompletion}
+        <p>You earned {game.currentMission.fishRewardFirst} fish!</p>
 
-      <h3>You rescued {game.currentMission.cat.name}</h3>
+        <h3>You rescued {game.currentMission.cat.name}</h3>
 
-      <p>Welcome to your new home, {game.currentMission.cat.name}!</p>
-
+        <p>Welcome to your new home, {game.currentMission.cat.name}!</p>
+      {:else}
+        <p>Great work! You completed this mission again!</p>
+        <p>You earned {game.currentMission.fishRewardRepeat} fish!</p>
+        <p>Your fish and rescued cats are safe in your sanctuary.</p>
+      {/if}
       <button onclick={onReturnHome}> Return Home </button>
     </div>
   {:else if game.currentProblem}
@@ -47,7 +59,12 @@
       </h2>
 
       <label for="answer">Your answer:</label>
-      <input id="answer" type="number" bind:value={answer} />
+      <input
+        id="answer"
+        type="number"
+        bind:value={answer}
+        bind:this={answerInput}
+      />
 
       <button onclick={() => submitAnswer(answer)}>Check Answer</button>
 

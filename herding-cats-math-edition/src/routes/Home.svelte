@@ -1,5 +1,8 @@
 <script>
   let { onStartMission, onOpenSanctuary } = $props();
+  import { getGameState } from "../lib/game/game-state.svelte.js";
+
+  let game = $derived(getGameState());
 
   /*
   function handleSanctuaryClick() {
@@ -27,6 +30,9 @@
       <button class="option" onclick={onStartMission}>Missions</button>
       <button class="option">Collection</button>
       <button class="option" onclick={onOpenSanctuary}>Sanctuary</button>
+    </div>
+    <div class="fish-count">
+      <p>Fish: {game.numberFish}</p>
     </div>
   </main>
 </section>
