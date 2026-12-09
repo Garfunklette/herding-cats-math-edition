@@ -1,5 +1,6 @@
 <script>
   import { getGameState } from "../lib/game/game-state.svelte.js";
+  import CatPortrait from "../lib/components/CatPortrait.svelte";
 
   let game = $derived(getGameState());
   let rescuedCats = $derived(Object.values(game.rescuedCats));
@@ -24,12 +25,7 @@
       <div class="cat-collection">
         {#each rescuedCats as cat (cat.id)}
           <article class="cat">
-            <h3>{cat.name}</h3>
-            <p>Size: {cat.size}</p>
-
-            {#if cat.description}
-              <p>{cat.description}</p>
-            {/if}
+            <CatPortrait {cat} />
           </article>
         {/each}
       </div>
@@ -43,3 +39,30 @@
 
   <button onclick={onReturnHome}>Return Home</button>
 </section>
+
+<style>
+  .cat-collection {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 24px;
+    margin: 24px 0;
+  }
+
+  .cat {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 16px;
+    background: #fff8e8;
+    border-radius: 16px;
+    text-align: center;
+  }
+
+  .cat h3 {
+    margin-bottom: 4px;
+  }
+
+  .cat p {
+    margin: 4px 0;
+  }
+</style>
