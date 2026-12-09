@@ -2,7 +2,6 @@
   import RescueMission from "./routes/RescueMission.svelte";
   import Home from "./routes/Home.svelte";
   import Sanctuary from "./routes/Sanctuary.svelte";
-  import MissionSelect from "./routes/MissionSelect.svelte";
 
   import {
     startMission,
@@ -19,10 +18,6 @@
     currentScreen = "mission";
   }
 
-  function openMissions() {
-    currentScreen = "missions";
-  }
-
   function returnHome() {
     currentScreen = "home";
   }
@@ -33,9 +28,7 @@
 </script>
 
 {#if currentScreen === "home"}
-  <Home onStartMission={openMissions} onOpenSanctuary={openSanctuary} />
-{:else if currentScreen === "missions"}
-  <MissionSelect onSelectMission={beginMission} onReturnHome={returnHome} />
+  <Home onStartMission={beginMission} onOpenSanctuary={openSanctuary} />
 {:else if currentScreen === "mission"}
   <RescueMission onReturnHome={returnHome} />
 {:else if currentScreen === "sanctuary"}
