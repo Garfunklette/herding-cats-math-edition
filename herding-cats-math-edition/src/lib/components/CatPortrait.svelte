@@ -19,16 +19,25 @@
   class="portrait"
   role="img"
   aria-label={cat.name}
-  style:background-image={`url(${portraits})`}
-  style:background-position={positions[cat.id]}
+  style="
+  background-image: url('{portraits}');
+  background-position: {positions[cat.id] ?? '0% 0%'};
+  "
 ></div>
 
 <style>
   .portrait {
-    width: 160px;
-    aspect-ratio: 3/4;
+    display: block;
+    width: 100%;
+    max-width: 160px;
+    min-height: 120px;
+    aspect-ratio: 3 / 4;
+
+    background-image: url("/cat-portraits.png");
     background-size: 400% 200%;
     background-repeat: no-repeat;
+
+    border: 3px solid #d6c8a9;
     border-radius: 12px;
   }
 </style>

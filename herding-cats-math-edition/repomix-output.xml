@@ -45,6 +45,12 @@ public/
   icons.svg
 src/
   assets/
+    cat-portraits.png
+    hcme-background-garden.jpg
+    hcme-background-market.jpg
+    hcme-background-park.jpg
+    hcme-background-woods.jpg
+    hcme-background.png
     hero.png
     svelte.svg
     vite.svg
@@ -53,6 +59,9 @@ src/
       cats.js
       habitats.js
       inventory.js
+    components/
+      CatPortrait.svelte
+      MissionCard.svelte
     game/
       game-state.svelte.js
       missions.js
@@ -61,10 +70,16 @@ src/
     math/
       difficulty.js
       problem-generator.js
+      regrouping.js
     storage/
       save-manager.js
     Counter.svelte
     RegroupingWorkshop.svelte
+  routes/
+    Home.svelte
+    MissionSelect.svelte
+    RescueMission.svelte
+    Sanctuary.svelte
   app.css
   App.svelte
   dev.json
@@ -126,44 +141,322 @@ This section contains the contents of the repository's files.
 
 <file path="src/lib/collection/cats.js">
 export const cats = [
-  { id: 1, name: "Jumpy", size: "large", description: "" },
-  { id: 2, name: "Rubber", size: "large", description: "" },
-  { id: 3, name: "Socks", size: "large", description: "" },
-  { id: 4, name: "Jingles", size: "large", description: "" },
-  { id: 5, name: "Tiger", size: "medium", description: "" },
-  { id: 6, name: "Fuzzy", size: "medium", description: "" },
-  { id: 7, name: "Maurecia", size: "small", description: "" },
-  { id: 8, name: "Pickles", size: "small", description: "" },
+  { id: 1, name: "Jumpy", size: "large", description: "Orange and white" },
+  { id: 2, name: "Rubber", size: "large", description: "White and orange" },
+  { id: 3, name: "Socks", size: "large", description: "Black with white paws" },
+  {
+    id: 4,
+    name: "Jingles",
+    size: "large",
+    description: "Brown with a bell on his collar",
+  },
+  {
+    id: 5,
+    name: "Tiger",
+    size: "medium",
+    description: "Striped brown, orange, white, and black",
+  },
+  {
+    id: 6,
+    name: "Fuzzy",
+    size: "medium",
+    description: "Gray with a fluffy tail",
+  },
+  {
+    id: 7,
+    name: "Maurecia",
+    size: "small",
+    description: "Orange tabby with green eyes",
+  },
+  {
+    id: 8,
+    name: "Pickles",
+    size: "small",
+    description: "White with blue eyes",
+  },
 ];
 </file>
 
 <file path="src/lib/collection/habitats.js">
+import garden from "../../assets/hcme-background-garden.jpg";
+import park from "../../assets/hcme-background-park.jpg";
+import market from "../../assets/hcme-background-market.jpg";
+import woods from "../../assets/hcme-background-woods.jpg";
+
 export const habitats = [
   {
     id: 1,
     name: "garden",
     description: "A lush garden filled with flowers and greenery.",
+    image: garden,
   },
   {
     id: 2,
     name: "park",
     description: "A spacious park with trees and recreational facilities.",
+    image: park,
   },
   {
     id: 3,
     name: "market",
     description: "A bustling market with vendors and shoppers.",
+    image: market,
   },
   {
     id: 4,
     name: "woods",
     description: "A dense forest with tall trees and wildlife.",
+    image: woods,
   },
 ];
 </file>
 
 <file path="src/lib/collection/inventory.js">
 
+</file>
+
+<file path="src/lib/components/CatPortrait.svelte">
+<script>
+  import portraits from "../../assets/cat-portraits.png";
+
+  let { cat } = $props();
+
+  const positions = {
+    1: "0% 0%",
+    2: "33.333% 0%",
+    3: "66.667% 0%",
+    4: "100% 0%",
+    5: "0% 100%",
+    6: "33.333% 100%",
+    7: "66.667% 100%",
+    8: "100% 100%",
+  };
+</script>
+
+<div
+  class="portrait"
+  role="img"
+  aria-label={cat.name}
+  style="
+  background-image: url('{portraits}');
+  background-position: {positions[cat.id] ?? '0% 0%'};
+  "
+></div>
+
+<style>
+  .portrait {
+    display: block;
+    width: 100%;
+    max-width: 160px;
+    min-height: 120px;
+    aspect-ratio: 3 / 4;
+
+    background-color: hotpink;
+    background-image: url("/cat-portraits.png");
+    background-size: 400% 200%;
+    background-repeat: no-repeat;
+
+    border: 3px solid red;
+    border-radius: 12px;
+  }
+</style>
+</file>
+
+<file path="src/lib/components/MissionCard.svelte">
+<script>
+  import CatPortrait from "./CatPortrait.svelte";
+
+  let { mission, status = "locked", rescuedCats = {}, onSelect } = $props();
+
+  let isLocked = $derived(status === "locked");
+  let isCompleted = $derived(status === "completed");
+</script>
+
+<article
+  class="mission-card"
+  class:locked={isLocked}
+  class:completed={isCompleted}
+>
+  <div class="artwork">
+    <img src={mission.habitat.image} alt={mission.habitat.name} />
+
+    {#if isLocked}
+      <span class="status-icon">🔒</span>
+    {:else if isCompleted}
+      <span class="status-icon">✔️</span>
+    {/if}
+  </div>
+
+  <div class="card-details">
+    <h3>{mission.habitat.name}</h3>
+    <p class="rescue-heading">Rescue:</p>
+
+    <div class="cat-options">
+      {#each mission.cats as cat (cat.id)}
+        {@const isRescued = !!rescuedCats[cat.id]}
+
+        <button
+          class="cat-option"
+          class:rescued={isRescued}
+          disabled={isLocked}
+          onclick={() => onSelect(mission.id, cat.id)}
+          aria-label={`Rescue ${cat.name}`}
+        >
+          <small>
+            ID: {cat.id} | Name: {cat.name}
+          </small>
+          <CatPortrait {cat} />
+
+          {#if isRescued}
+            <span class="cat-status">✔️ Rescued!</span>
+          {:else}
+            <span class="cat-status">Rescue me!</span>
+          {/if}
+        </button>
+      {/each}
+    </div>
+  </div>
+
+  <div class="mission-status">
+    {#if isLocked}
+      <span>Locked</span>
+    {:else if isCompleted}
+      <span>Completed</span>
+    {:else}
+      <span>Ready to play!</span>
+    {/if}
+  </div>
+</article>
+
+<style>
+  .mission-card {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 0;
+    border: 3px solid #b9a77d;
+    border-radius: 16px;
+    background: #fffaf0;
+    color: #443c30;
+    cursor: pointer;
+    text-align: left;
+    transition:
+      transform 0.15s ease,
+      box-shadow 0.15s ease;
+  }
+
+  .mission-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 5px 12px #0002;
+  }
+
+  .artwork {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+  }
+
+  .artwork img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .status-icon {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: #fffaf0;
+    font-size: 20px;
+    font-weight: bold;
+  }
+
+  .card-details {
+    padding: 12px;
+  }
+
+  h3 {
+    margin: 0 0 5px;
+  }
+
+  p {
+    margin: 0 0 8px;
+  }
+
+  .locked {
+    cursor: not-allowed;
+    opacity: 0.55;
+    filter: grayscale(0.85);
+  }
+
+  .completed {
+    border-color: #739b69;
+  }
+
+  .completed .status-icon {
+    color: #3d7837;
+  }
+
+  .cat-options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .cat-option {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    padding: 8px;
+    border: 2px solid #d6c8a9;
+    border-radius: 12px;
+    background: #fffdf7;
+    color: inherit;
+    cursor: pointer;
+    font: inherit;
+  }
+
+  .cat-option:hover:not(:disabled) {
+    border-color: #739b69;
+    background: #f1f6e9;
+  }
+
+  .cat-option:focus-visible {
+    outline: 3px solid #456b91;
+    outline-offset: 3px;
+  }
+
+  .cat-option:disabled {
+    cursor: not-allowed;
+  }
+
+  .cat-option.rescued {
+    border-color: #739b69;
+    background: #f0f5e9;
+  }
+
+  .cat-status {
+    font-size: 0.8rem;
+    font-weight: bold;
+  }
+
+  .mission-status {
+    margin-top: auto;
+    padding: 10px 12px;
+    border-top: 1px solid #d6c8a9;
+    background: #f3eddd;
+    font-size: 0.9rem;
+    font-weight: bold;
+  }
+</style>
 </file>
 
 <file path="src/lib/game/game-state.svelte.js">
@@ -209,28 +502,157 @@ let currentMission = $state(null);
 let currentProblem = $state(null);
 let problemsCompleted = $state(0);
 let missionComplete = $state(false);
+let answerFeedback = $state("");
+let answerCorrect = $state(false);
+let firstMissionCompletion = $state(false);
 
 // ------------- Game functions ------------- //
 
 export function initializeGame() {
   //load or initialize player progress
-  numberFish = $state(0);
-  rescuedCats = $state({});
-  availableMissions = $state({});
-  completedMissions = $state({});
+  numberFish = 0;
+  rescuedCats = {};
+  availableMissions = {
+    [missions[0].id]: true,
+  };
+  completedMissions = {};
+
+  currentMission = null;
+  currentProblem = null;
+  problemsCompleted = 0;
+  missionComplete = false;
+  answerFeedback = "";
+  answerCorrect = false;
+  firstMissionCompletion = false;
 }
 
 export function startMission(missionId) {
   //open the mission screen
-  currentMission = missions.find((m) => m.id === missionId);
-  //reset the problem state
-  currentProblem = null;
+  const mission = missions.find((m) => m.id === missionId);
+
+  if (!mission) {
+    throw new Error(`Mission ${missionId} not found`);
+  }
+
+  if (!availableMissions[missionId]) {
+    throw new Error(`Mission ${missionId} is locked`);
+  }
+
   //get the problem from the problem generator
-  currentProblem = generateSubtractionProblem();
+  resetMission();
+
+  currentMission = mission;
+  currentProblem = generateProblem();
 }
 
 export function generateProblem() {
-  return generateSubtractionProblem();
+  return generateSubtractionProblem({
+    regrouping: "required",
+  });
+}
+
+export function getGameState() {
+  return {
+    numberFish,
+    rescuedCats,
+    availableMissions,
+    completedMissions,
+    currentMission,
+    currentProblem,
+    problemsCompleted,
+    missionComplete,
+    answerFeedback,
+    answerCorrect,
+    firstMissionCompletion,
+  };
+}
+
+export function submitAnswer(value) {
+  if (!currentProblem || answerCorrect) return;
+
+  if (String(value).trim() === "") {
+    answerFeedback = "Please enter a number.";
+    answerCorrect = false;
+    return;
+  }
+
+  const submittedAnswer = Number(value);
+
+  if (!Number.isInteger(submittedAnswer)) {
+    answerFeedback = "Please enter a whole number.";
+    answerCorrect = false;
+    return;
+  }
+
+  if (submittedAnswer === currentProblem.answer) {
+    answerFeedback = "Great work!  You got it!";
+    answerCorrect = true;
+  } else {
+    answerFeedback = "Not quite.  Take another look!";
+    answerCorrect = false;
+  }
+}
+
+export function completeProblem() {
+  if (!currentProblem || !answerCorrect) return;
+
+  problemsCompleted += 1;
+  answerFeedback = "";
+  answerCorrect = false;
+
+  if (problemsCompleted >= currentMission.problemCount) {
+    completeMission();
+  } else {
+    currentProblem = generateProblem();
+  }
+}
+
+export function completeMission() {
+  if (missionComplete || !currentMission) return;
+
+  missionComplete = true;
+
+  const missionId = currentMission.id;
+  firstMissionCompletion = !completedMissions[missionId];
+
+  if (firstMissionCompletion) {
+    completedMissions[missionId] = true;
+    numberFish += currentMission.fishRewardFirst;
+    rescueCat(currentMission.cat);
+
+    //Find and unlock the next mission if it exists
+    const nextMission = missions
+      .filter((mission) => mission.id > missionId)
+      .sort((a, b) => a.id - b.id)[0];
+
+    if (nextMission) {
+      availableMissions[nextMission.id] = true;
+    }
+  } else {
+    numberFish += currentMission.fishRewardRepeat;
+  }
+}
+
+export function rescueCat(cat) {
+  if (!cat) return;
+
+  if (rescuedCats[cat.id]) return;
+
+  rescuedCats[cat.id] = cat;
+}
+
+export function resetProblem() {
+  currentProblem = null;
+  answerFeedback = "";
+  answerCorrect = false;
+}
+
+export function resetMission() {
+  currentMission = null;
+  resetProblem();
+  problemsCompleted = 0;
+  missionComplete = false;
+  firstMissionCompletion = false;
 }
 </file>
 
@@ -244,13 +666,17 @@ export const missions = [
     name: "Mission 1",
     habitat: habitats[0],
     cat: cats[0],
-    problemCount: 5,
+    fishRewardFirst: 5,
+    fishRewardRepeat: 1,
+    problemCount: 1,
   },
   {
     id: 2,
     name: "Mission 2",
     habitat: habitats[0],
     cat: cats[1],
+    fishRewardFirst: 5,
+    fishRewardRepeat: 1,
     problemCount: 5,
   },
   {
@@ -258,6 +684,8 @@ export const missions = [
     name: "Mission 3",
     habitat: habitats[1],
     cat: cats[2],
+    fishRewardFirst: 5,
+    fishRewardRepeat: 1,
     problemCount: 5,
   },
   {
@@ -265,6 +693,8 @@ export const missions = [
     name: "Mission 4",
     habitat: habitats[1],
     cat: cats[3],
+    fishRewardFirst: 5,
+    fishRewardRepeat: 1,
     problemCount: 5,
   },
   {
@@ -272,6 +702,8 @@ export const missions = [
     name: "Mission 5",
     habitat: habitats[2],
     cat: cats[4],
+    fishRewardFirst: 5,
+    fishRewardRepeat: 1,
     problemCount: 5,
   },
   {
@@ -279,6 +711,8 @@ export const missions = [
     name: "Mission 6",
     habitat: habitats[2],
     cat: cats[5],
+    fishRewardFirst: 5,
+    fishRewardRepeat: 1,
     problemCount: 5,
   },
   {
@@ -286,6 +720,8 @@ export const missions = [
     name: "Mission 7",
     habitat: habitats[3],
     cat: cats[6],
+    fishRewardFirst: 5,
+    fishRewardRepeat: 1,
     problemCount: 5,
   },
   {
@@ -293,6 +729,8 @@ export const missions = [
     name: "Mission 8",
     habitat: habitats[3],
     cat: cats[7],
+    fishRewardFirst: 5,
+    fishRewardRepeat: 1,
     problemCount: 5,
   },
 ];
@@ -363,6 +801,106 @@ export function generateSubtractionProblem({
   return {
     ...selected,
     ...solution,
+  };
+}
+</file>
+
+<file path="src/lib/math/regrouping.js">
+// -----------Place Value ----------
+
+/**
+ * @param {number} number
+ */
+export function tensAndOnesPlace(number) {
+  return {
+    tens: Math.floor(number / 10),
+    ones: number % 10,
+  };
+}
+
+// -----------Regrouping ----------
+
+/**
+ * @param {number} number
+ */
+export function regroup(number) {
+  const { tens, ones } = tensAndOnesPlace(number);
+  if (tens < 1) {
+    throw new Error("Cannot regroup a number with no tens.");
+  }
+  return {
+    originalTens: tens,
+    originalOnes: ones,
+    regroupedTens: tens - 1,
+    regroupedOnes: ones + 10,
+  };
+}
+
+// -----------Worked Solution ----------
+/**
+ * @param {number} firstNumber
+ * @param {number} secondNumber
+ * @returns {Object}
+ */
+export function calculateSolution(firstNumber, secondNumber) {
+  const first = tensAndOnesPlace(firstNumber);
+  const second = tensAndOnesPlace(secondNumber);
+
+  const requiresRegrouping = first.ones < second.ones;
+
+  let workingTens = first.tens;
+  let workingOnes = first.ones;
+
+  const steps = [
+    {
+      type: "start",
+      description: `Start with ${first.tens} tens and ${first.ones} ones.`,
+      tens: workingTens,
+      ones: workingOnes,
+    },
+  ];
+
+  if (requiresRegrouping) {
+    workingTens -= 1;
+    workingOnes += 10;
+    steps.push({
+      type: "exchange",
+      description: `Exchange 1 ten for 10 ones. Now there are ${workingTens} tens and ${workingOnes} ones.`,
+      tens: workingTens,
+      ones: workingOnes,
+    });
+  }
+
+  const remainingOnes = workingOnes - second.ones;
+  const remainingTens = workingTens - second.tens;
+
+  steps.push({
+    type: "subtract-ones",
+    description: `Subtract ${second.ones} ones. ${workingOnes} - ${second.ones} = ${remainingOnes}.`,
+    tens: workingTens,
+    ones: remainingOnes,
+  });
+
+  steps.push({
+    type: "subtract-tens",
+    description: `Subtract ${second.tens} tens. ${workingTens} - ${second.tens} = ${remainingTens}.`,
+    tens: remainingTens,
+    ones: remainingOnes,
+  });
+
+  const answer = firstNumber - secondNumber;
+
+  steps.push({
+    type: "answer",
+    description: `The answer is ${answer}.`,
+    tens: remainingTens,
+    ones: remainingOnes,
+  });
+
+  return {
+    answer,
+    requiresRegrouping,
+    steps,
   };
 }
 </file>
@@ -727,6 +1265,441 @@ export function generateSubtractionProblem({
 </style>
 </file>
 
+<file path="src/routes/Home.svelte">
+<script>
+  import MissionCard from "../lib/components/MissionCard.svelte";
+  import { missions } from "../lib/game/missions.js";
+  import { getGameState } from "../lib/game/game-state.svelte.js";
+
+  let { onStartMission, onOpenSanctuary } = $props();
+
+  let game = $derived(getGameState());
+
+  function getMissionStatus(missionId) {
+    if (game.completedMissions[missionId]) {
+      return "completed";
+    }
+
+    if (game.availableMissions[missionId]) {
+      return "available";
+    }
+    return "locked";
+  }
+</script>
+
+<svelte:head>
+  <title>Herding Cats: Math Edition</title>
+</svelte:head>
+
+<!-- home page for selecting mission, collection, or viewing the sanctuary -->
+<section class="home">
+  <header>
+    <h1>Herding Cats: Math Edition</h1>
+    <p>Every cat needs a hero. Ready for a rescue?</p>
+  </header>
+
+  <div class="fish-count">
+    <p>Fish: {game.numberFish}</p>
+  </div>
+
+  <main>
+    <h2>Choose a Rescue Mission</h2>
+
+    <div class="mission-grid">
+      {#each missions as mission (mission.id)}
+        <MissionCard
+          {mission}
+          status={getMissionStatus(mission.id)}
+          onSelect={onStartMission}
+        />
+      {/each}
+    </div>
+
+    <nav class="options">
+      <button class="option" onclick={onOpenSanctuary}>Visit Sanctuary</button>
+      <button class="option">Collection</button>
+    </nav>
+  </main>
+</section>
+
+<style>
+  .home {
+    max-width: 1100px;
+    margin: auto;
+    padding: 24px;
+    color: #443c30;
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 20px;
+  }
+
+  .fish-count {
+    text-align: right;
+    font-weight: bold;
+    margin-bottom: 20px;
+  }
+
+  h2 {
+    margin-bottom: 18px;
+  }
+
+  .mission-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+  }
+
+  .options {
+    display: flex;
+    justify-content: center;
+    gap: 16px;
+    margin-top: 32px;
+  }
+
+  .options button {
+    padding: 12px 22px;
+    border: 0;
+    border-radius: 10px;
+    background: #78966b;
+    color: white;
+    font-weight: bold;
+    cursor: pointer;
+  }
+
+  @media (max-width: 700px) {
+    .mission-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 420px) {
+    .mission-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+</file>
+
+<file path="src/routes/MissionSelect.svelte">
+<script>
+  import { missions } from "../lib/game/missions.js";
+  import { getGameState } from "../lib/game/game-state.svelte.js";
+
+  let { onSelectMission, onReturnHome } = $props();
+  let game = $derived(getGameState());
+</script>
+
+<main>
+  <h1>Choose a Mission</h1>
+  <p>Where should we go help a cat today?</p>
+
+  <div class="mission-list">
+    {#each missions as mission (mission.id)}
+      {@const isUnlocked = game.availableMissions[mission.id]}
+      {@const isCompleted = game.completedMissions[mission.id]}
+      <section class="mission">
+        <div>
+          <h2>{mission.name}</h2>
+          <p>Rescue: {mission.cat.name}</p>
+
+          {#if isCompleted}
+            <p class="status">Completed - ready to replay!</p>
+          {:else if isUnlocked}
+            <p class="status">Ready to explore!</p>
+          {:else}
+            <p class="status">Locked - complete an earlier mission.</p>
+          {/if}
+        </div>
+        <button
+          disabled={!isUnlocked}
+          onclick={() => onSelectMission(mission.id)}
+        >
+          {#if isCompleted}
+            Replay
+          {:else if isUnlocked}
+            Start
+          {:else}
+            Locked
+          {/if}
+        </button>
+      </section>
+    {/each}
+  </div>
+  <button class="back-button" onclick={onReturnHome}>Return Home</button>
+</main>
+
+<style>
+  main {
+    max-width: 700px;
+    margin: 0 auto;
+    padding: 2rem;
+  }
+
+  .mission-list {
+    display: grid;
+    gap: 1rem;
+    margin: 2rem 0;
+  }
+
+  .mission {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    padding: 1rem;
+    border: 2px solid #b9a58a;
+    border-radius: 12px;
+    background: #fffaf0;
+  }
+
+  h2,
+  p {
+    margin: 0.25rem 0;
+  }
+
+  .status {
+    font-size: 0.9rem;
+  }
+
+  button {
+    padding: 0.6rem 1rem;
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  .back-button {
+    margin-top: 1rem;
+  }
+</style>
+</file>
+
+<file path="src/routes/RescueMission.svelte">
+<script>
+  import {
+    getGameState,
+    submitAnswer,
+    completeProblem,
+  } from "../lib/game/game-state.svelte.js";
+  import { missions } from "../lib/game/missions.js";
+
+  let game = $derived(getGameState());
+  let answer = $state("");
+
+  let { onReturnHome } = $props();
+
+  let answerInput = $state();
+
+  $effect(() => {
+    game.currentProblem;
+    answerInput?.focus();
+  });
+</script>
+
+<svelte:head>
+  <title>Rescue Mission</title>
+</svelte:head>
+
+<section
+  class="mission-scene"
+  style={`--habitat-image: url("${game.currentMission?.habitat.image ?? ""}")`}
+>
+  <div class="mission-content">
+    <header>
+      <h1>Rescue Mission</h1>
+
+      {#if game.currentMission}
+        <p>{game.currentMission.name}</p>
+        <p>
+          Problems completed: {game.problemsCompleted} / {game.currentMission
+            .problemCount}
+        </p>
+      {/if}
+    </header>
+
+    {#if game.missionComplete}
+      <div class="mission-complete">
+        <h2>Mission Complete!</h2>
+        {#if game.firstMissionCompletion}
+          <p>You earned {game.currentMission.fishRewardFirst} fish!</p>
+
+          <h3>You rescued {game.currentMission.cat.name}</h3>
+
+          <p>Welcome to your new home, {game.currentMission.cat.name}!</p>
+        {:else}
+          <p>Great work! You completed this mission again!</p>
+          <p>You earned {game.currentMission.fishRewardRepeat} fish!</p>
+          <p>Your fish and rescued cats are safe in your sanctuary.</p>
+        {/if}
+        <button onclick={onReturnHome}> Return Home </button>
+      </div>
+    {:else if game.currentProblem}
+      <div class="problem">
+        <h2>
+          {game.currentProblem.firstNumber} - {game.currentProblem.secondNumber}
+        </h2>
+
+        <label for="answer">Your answer:</label>
+        <input
+          id="answer"
+          type="number"
+          bind:value={answer}
+          bind:this={answerInput}
+        />
+
+        <button onclick={() => submitAnswer(answer)}>Check Answer</button>
+
+        {#if game.answerFeedback}
+          <p>{game.answerFeedback}</p>
+        {/if}
+
+        {#if game.answerCorrect}
+          <button
+            onclick={() => {
+              answer = "";
+              completeProblem();
+            }}
+          >
+            Next Problem
+          </button>
+        {/if}
+
+        <p>
+          Use your math skills to navigate through challenges and rescue the
+          kitten.
+        </p>
+      </div>
+    {:else}
+      <p>No problem loaded yet.</p>
+    {/if}
+  </div>
+</section>
+
+<style>
+  .mission-scene {
+    min-height: 100vh;
+    width: 100%;
+
+    background-image: linear-gradient(
+        rgba(255, 255, 255, 0.15),
+        rgba(255, 255, 255, 0.15)
+      ),
+      var(--habitat-image);
+
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+
+    padding: 24px;
+    box-sizing: border-box;
+  }
+
+  .mission-content {
+    position: relative;
+    z-index: 1;
+
+    max-width: 650px;
+    margin: 20px auto;
+    padding: 28px;
+
+    background: rgba(255, 250, 235, 0.92);
+    border: 2px solid rgba(125, 105, 75, 0.35);
+    border-radius: 18px;
+
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+
+    .problem {
+      background: rgba(255, 255, 255, 0.75);
+      padding: 24px;
+      border-radius: 14px;
+      margin-top: 20px;
+    }
+
+    .problem h2 {
+      font-size: 2.5rem;
+      text-align: center;
+      color: #55452f;
+    }
+  }
+</style>
+</file>
+
+<file path="src/routes/Sanctuary.svelte">
+<script>
+  import { getGameState } from "../lib/game/game-state.svelte.js";
+  import CatPortrait from "../lib/components/CatPortrait.svelte";
+
+  let game = $derived(getGameState());
+  let rescuedCats = $derived(Object.values(game.rescuedCats));
+
+  let { onReturnHome } = $props();
+</script>
+
+<svelte:head>
+  <title>Cat Sanctuary</title>
+</svelte:head>
+
+<section class="sanctuary">
+  <header>
+    <h1>Cat Sanctuary</h1>
+    <p>A cozy home for rescued cats!</p>
+  </header>
+
+  <main>
+    <h2>Rescued Cats ({rescuedCats.length})</h2>
+
+    {#if rescuedCats.length > 0}
+      <div class="cat-collection">
+        {#each rescuedCats as cat (cat.id)}
+          <article class="cat">
+            <CatPortrait {cat} />
+          </article>
+        {/each}
+      </div>
+    {:else}
+      <p>
+        Your sanctuary is waiting for its first resident. Complete a mission to
+        rescue a cat!
+      </p>
+    {/if}
+  </main>
+
+  <button onclick={onReturnHome}>Return Home</button>
+</section>
+
+<style>
+  .cat-collection {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 24px;
+    margin: 24px 0;
+  }
+
+  .cat {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 16px;
+    background: #fff8e8;
+    border-radius: 16px;
+    text-align: center;
+  }
+
+  .cat h3 {
+    margin-bottom: 4px;
+  }
+
+  .cat p {
+    margin: 4px 0;
+  }
+</style>
+</file>
+
 <file path="src/app.css">
 :root {
   --text: #6b6375;
@@ -1028,10 +2001,41 @@ code {
 
 <file path="src/App.svelte">
 <script>
-  import RegroupingWorkshop from "./lib/RegroupingWorkshop.svelte";
+  import RescueMission from "./routes/RescueMission.svelte";
+  import Home from "./routes/Home.svelte";
+  import Sanctuary from "./routes/Sanctuary.svelte";
+
+  import {
+    startMission,
+    initializeGame,
+  } from "./lib/game/game-state.svelte.js";
+
+  let currentScreen = $state("home");
+
+  // Initialize the game when the app starts
+  initializeGame();
+
+  function beginMission(missionId) {
+    startMission(missionId);
+    currentScreen = "mission";
+  }
+
+  function returnHome() {
+    currentScreen = "home";
+  }
+
+  function openSanctuary() {
+    currentScreen = "sanctuary";
+  }
 </script>
 
-<RegroupingWorkshop />
+{#if currentScreen === "home"}
+  <Home onStartMission={beginMission} onOpenSanctuary={openSanctuary} />
+{:else if currentScreen === "mission"}
+  <RescueMission onReturnHome={returnHome} />
+{:else if currentScreen === "sanctuary"}
+  <Sanctuary onReturnHome={returnHome} />
+{/if}
 </file>
 
 <file path="src/dev.json">

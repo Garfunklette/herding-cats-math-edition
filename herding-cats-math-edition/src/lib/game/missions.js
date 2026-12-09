@@ -75,3 +75,8 @@ export const missions = [
     problemCount: 5,
   },
 ];
+
+export const missionGroups = habitats.map((habitat) => ({
+  habitat,
+  missions: missions.filter((mission) => mission.habitat.id === habitat.id),
+}));

@@ -1,6 +1,6 @@
 <script>
-  import MissionCard from "./MissionCard.svelte";
-  import { missions } from "../lib/game/missions.js";
+  import MissionCard from "../lib/components/MissionCard.svelte";
+  import { missionGroups } from "../lib/game/missions.js";
   import { getGameState } from "../lib/game/game-state.svelte.js";
 
   let { onStartMission, onOpenSanctuary } = $props();
@@ -38,10 +38,12 @@
     <h2>Choose a Rescue Mission</h2>
 
     <div class="mission-grid">
-      {#each missions as mission (mission.id)}
+      {#each missionGroups as group (group.habitat.id)}
         <MissionCard
-          {mission}
-          status={getMissionStatus(mission.id)}
+          {group}
+          availableMissions={game.availableMissions}
+          completedMissions={game.completedMissions}
+          rescuedCats={game.rescuedCats}
           onSelect={onStartMission}
         />
       {/each}
