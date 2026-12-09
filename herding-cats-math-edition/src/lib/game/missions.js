@@ -7,7 +7,7 @@ export const missions = [
     name: "Mission 1",
     habitat: habitats[0],
     cat: cats[0],
-    problemCount: 5,
+    problemCount: 1,
   },
   {
     id: 2,

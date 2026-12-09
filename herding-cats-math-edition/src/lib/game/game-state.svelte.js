@@ -126,6 +126,18 @@ export function completeProblem() {
 }
 
 export function completeMission() {
+  if (missionComplete) return;
+
   missionComplete = true;
   numberFish += 5;
+
+  rescueCat(currentMission.cat);
+}
+
+export function rescueCat(cat) {
+  if (!cat) return;
+
+  if (rescuedCats[cat.id]) return;
+
+  rescuedCats[cat.id] = cat;
 }

@@ -1,7 +1,12 @@
 <script>
   import RescueMission from "./routes/RescueMission.svelte";
   import Home from "./routes/Home.svelte";
-  import { startMission, initializeGame } from "./lib/game/game-state.svelte";
+  import Sanctuary from "./routes/Sanctuary.svelte";
+
+  import {
+    startMission,
+    initializeGame,
+  } from "./lib/game/game-state.svelte.js";
 
   let currentScreen = $state("home");
 
@@ -18,10 +23,17 @@
   function returnHome() {
     currentScreen = "home";
   }
+
+  function openSanctuary() {
+    console.log("Sanctuary button clicked");
+    currentScreen = "sanctuary";
+  }
 </script>
 
 {#if currentScreen === "home"}
-  <Home onStartMission={beginMission} />
+  <Home onStartMission={beginMission} onOpenSanctuary={openSanctuary} />
 {:else if currentScreen === "mission"}
   <RescueMission onReturnHome={returnHome} />
+{:else if currentScreen === "sanctuary"}
+  <Sanctuary onReturnHome={returnHome} />
 {/if}

@@ -33,7 +33,11 @@
     <div class="mission-complete">
       <h2>Mission Complete!</h2>
       <p>You earned 5 fish!</p>
-      <p>Great work helping the kitten!</p>
+
+      <h3>You rescued {game.currentMission.cat.name}</h3>
+
+      <p>Welcome to your new home, {game.currentMission.cat.name}!</p>
+
       <button onclick={onReturnHome}> Return Home </button>
     </div>
   {:else if game.currentProblem}

@@ -1,5 +1,12 @@
 <script>
-  let { onStartMission } = $props();
+  let { onStartMission, onOpenSanctuary } = $props();
+
+  /*
+  function handleSanctuaryClick() {
+    console.log("Sanctuary button clicked");
+    onOpenSanctuary();
+  }
+    */
 </script>
 
 <svelte:head>
@@ -19,7 +26,7 @@
     <div class="options">
       <button class="option" onclick={onStartMission}>Missions</button>
       <button class="option">Collection</button>
-      <button class="option">Sanctuary</button>
+      <button class="option" onclick={onOpenSanctuary}>Sanctuary</button>
     </div>
   </main>
 </section>
