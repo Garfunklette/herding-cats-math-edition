@@ -3,6 +3,15 @@ import park from "../../assets/hcme-background-park.jpg";
 import market from "../../assets/hcme-background-market.jpg";
 import woods from "../../assets/hcme-background-woods.jpg";
 
+/**
+ * @typedef {Object} Habitat
+ * @property {number} id
+ * @property {string} name
+ * @property {string} description
+ * @property {string} image
+ */
+
+/** @type {Habitat[]} */
 export const habitats = [
   {
     id: 1,

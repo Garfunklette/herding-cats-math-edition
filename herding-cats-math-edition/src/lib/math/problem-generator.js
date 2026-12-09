@@ -1,8 +1,21 @@
 // problem-generator.js
+
+/**
+ * @typedef {import("./regrouping.js").SubtractionSolution} SubtractionSolution
+ *
+ * @typedef {Object} SubtractionProblem
+ * @property {number} firstNumber
+ * @property {number} secondNumber
+ * @property {number} answer
+ * @property {boolean} requiresRegrouping
+ * @property {SubtractionSolution["steps"]} steps
+ */
+
 import { calculateSolution } from "./regrouping.js";
 
 // -----------Problem Generation ----------
 
+/** @returns {SubtractionProblem} */
 export function generateSubtractionProblem({
   minMinuend = 10,
   maxMinuend = 99,

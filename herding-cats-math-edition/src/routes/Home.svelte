@@ -7,6 +7,7 @@
 
   let game = $derived(getGameState());
 
+  /** @param {number} missionId */
   function getMissionStatus(missionId) {
     if (game.completedMissions[missionId]) {
       return "completed";
@@ -29,10 +30,14 @@
     <h1>Herding Cats: Math Edition</h1>
     <p>Every cat needs a hero. Ready for a rescue?</p>
   </header>
+  <nav class="options">
+    <button class="option" onclick={onOpenSanctuary}>Visit Sanctuary</button>
+    <button class="option">Collection</button>
+  </nav>
 
-  <div class="fish-count">
+  <span class="fish-count">
     <p>Fish: {game.numberFish}</p>
-  </div>
+  </span>
 
   <main>
     <h2>Choose a Rescue Mission</h2>
@@ -48,11 +53,6 @@
         />
       {/each}
     </div>
-
-    <nav class="options">
-      <button class="option" onclick={onOpenSanctuary}>Visit Sanctuary</button>
-      <button class="option">Collection</button>
-    </nav>
   </main>
 </section>
 
@@ -70,7 +70,7 @@
   }
 
   .fish-count {
-    text-align: right;
+    text-align: center;
     font-weight: bold;
     margin-bottom: 20px;
   }

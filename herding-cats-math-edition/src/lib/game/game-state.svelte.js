@@ -1,5 +1,5 @@
+import { missions } from "./missions.js";
 import { generateSubtractionProblem } from "../math/problem-generator.js";
-import { missions } from "../game/missions.js";
 
 /*
 - [ ] Create the home screen and mission screen.
@@ -29,15 +29,38 @@ resetProblem()	Clear the current problem's interaction state
 resetMission()	Clear active mission state
 */
 
+/**
+ * @typedef {import("./missions.js").Mission} Mission
+ * @typedef {import("../collection/cats.js").Cat} Cat
+ */
+
+/**
+ * @typedef {Object} SubtractionProblem
+ * @property {number} firstNumber
+ * @property {number} secondNumber
+ * @property {number} answer
+ */
+
 // persistent player progress
 let numberFish = $state(0);
+
+/** @type {Record<number, Cat>} */
 let rescuedCats = $state({});
+
+/** @type {Record<number, boolean>} */
 let availableMissions = $state({});
+
+/** @type {Record<number, boolean>} */
 let completedMissions = $state({});
 
 // active gameplay state
+
+/** @type {Mission | null} */
 let currentMission = $state(null);
+
+/** @type {SubtractionProblem | null} */
 let currentProblem = $state(null);
+
 let problemsCompleted = $state(0);
 let missionComplete = $state(false);
 let answerFeedback = $state("");
@@ -64,7 +87,7 @@ export function initializeGame() {
   firstMissionCompletion = false;
 }
 
-export function startMission(missionId) {
+export function startMission(/** @type {number} */ missionId) {
   //open the mission screen
   const mission = missions.find((m) => m.id === missionId);
 
@@ -105,7 +128,7 @@ export function getGameState() {
   };
 }
 
-export function submitAnswer(value) {
+export function submitAnswer(/** @type {string | number} */ value) {
   if (!currentProblem || answerCorrect) return;
 
   if (String(value).trim() === "") {
@@ -132,7 +155,7 @@ export function submitAnswer(value) {
 }
 
 export function completeProblem() {
-  if (!currentProblem || !answerCorrect) return;
+  if (!currentMission || !currentProblem || !answerCorrect) return;
 
   problemsCompleted += 1;
   answerFeedback = "";
@@ -171,7 +194,7 @@ export function completeMission() {
   }
 }
 
-export function rescueCat(cat) {
+export function rescueCat(/** @type {Cat | null | undefined} */ cat) {
   if (!cat) return;
 
   if (rescuedCats[cat.id]) return;

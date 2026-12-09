@@ -30,9 +30,24 @@ export function regroup(number) {
 
 // -----------Worked Solution ----------
 /**
+ * @typedef {Object} SolutionStep
+ * @property {"start" | "exchange" | "subtract-ones" | "subtract-tens" | "answer"} type
+ * @property {string} description
+ * @property {number} tens
+ * @property {number} ones
+ */
+
+/**
+ * @typedef {Object} SubtractionSolution
+ * @property {number} answer
+ * @property {boolean} requiresRegrouping
+ * @property {SolutionStep[]} steps
+ */
+
+/**
  * @param {number} firstNumber
  * @param {number} secondNumber
- * @returns {Object}
+ * @returns {SubtractionSolution}
  */
 export function calculateSolution(firstNumber, secondNumber) {
   const first = tensAndOnesPlace(firstNumber);
@@ -43,6 +58,7 @@ export function calculateSolution(firstNumber, secondNumber) {
   let workingTens = first.tens;
   let workingOnes = first.ones;
 
+  /** @type {SolutionStep[]} */
   const steps = [
     {
       type: "start",

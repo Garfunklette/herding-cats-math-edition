@@ -13,6 +13,7 @@
   // Initialize the game when the app starts
   initializeGame();
 
+  /** @param {number} missionId */
   function beginMission(missionId) {
     startMission(missionId);
     currentScreen = "mission";

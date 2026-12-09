@@ -1,6 +1,21 @@
 import { cats } from "../collection/cats.js";
 import { habitats } from "../collection/habitats.js";
 
+/**
+ * @typedef {import("../collection/cats.js").Cat} Cat
+ * @typedef {import("../collection/habitats.js").Habitat} Habitat
+ *
+ * @typedef {Object} Mission
+ * @property {number} id
+ * @property {string} name
+ * @property {Habitat} habitat
+ * @property {Cat} cat
+ * @property {number} fishRewardFirst
+ * @property {number} fishRewardRepeat
+ * @property {number} problemCount
+ */
+
+/** @type {Mission[]} */
 export const missions = [
   {
     id: 1,
@@ -76,6 +91,7 @@ export const missions = [
   },
 ];
 
+/** @type {{ habitat: Habitat, missions: Mission[] }[]} */
 export const missionGroups = habitats.map((habitat) => ({
   habitat,
   missions: missions.filter((mission) => mission.habitat.id === habitat.id),

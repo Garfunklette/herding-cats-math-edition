@@ -1,3 +1,12 @@
+/**
+ * @typedef {Object} Cat
+ * @property {number} id
+ * @property {string} name
+ * @property {"large" | "medium" | "small"} size
+ * @property {string} description
+ */
+
+/** @type {Cat[]} */
 export const cats = [
   { id: 1, name: "Jumpy", size: "large", description: "Orange and white" },
   { id: 2, name: "Rubber", size: "large", description: "White and orange" },

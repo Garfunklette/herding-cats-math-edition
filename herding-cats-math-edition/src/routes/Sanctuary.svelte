@@ -57,12 +57,4 @@
     border-radius: 16px;
     text-align: center;
   }
-
-  .cat h3 {
-    margin-bottom: 4px;
-  }
-
-  .cat p {
-    margin: 4px 0;
-  }
 </style>
