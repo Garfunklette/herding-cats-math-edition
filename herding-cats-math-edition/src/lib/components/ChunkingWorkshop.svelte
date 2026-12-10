@@ -1,69 +1,93 @@
 <script>
-  let { firstNumber, secondNumber } = $props();
+  let { firstNumber, secondNumber, onReturnToProblem } = $props();
 
+  // Chunking state
   let nextChunkId = 0;
-
   let chunks = $state([]);
   let remaining = $state(0);
   let history = $state([]);
   let selectedChunkId = $state(null);
   let splitAmount = $state("");
-  let feedback = $state("");
 
+  // Help and feedback
+  let feedback = $state("Choose a chunk to get started.");
+  let showHint = $state(false);
+  let showWorkedExample = $state(false);
+  let showMathJournal = $state(false);
+
+  // Answer entry
+  let answer = $state("");
+
+  // Derived values
   let selectedChunk = $derived(
     chunks.find((chunk) => chunk.id === selectedChunkId) ?? null,
   );
 
   let isComplete = $derived(chunks.length === 0);
 
-  let answer = $state("");
-  let answerFeedback = $state("");
+  let expectedAnswer = $derived(firstNumber - secondNumber);
 
-  function checkAnswer() {
-    if (!isComplete || answer.trim() === "") return;
+  let totalSubtracted = $derived(
+    history.reduce((total, step) => total + step.amount, 0),
+  );
 
-    if (Number(answer) === firstNumber - secondNumber) {
-      answerFeedback = "That's right! You solved it!";
-    } else {
-      answerFeedback = "Not quite. Check your calculations and try again.";
-    }
-  }
+  let previewAmount = $derived(Number(splitAmount));
 
-  // Initialize or reset when a new problem is loaded.
+  let previewValid = $derived(
+    selectedChunk &&
+      Number.isInteger(previewAmount) &&
+      previewAmount > 0 &&
+      previewAmount < selectedChunk.value,
+  );
+
+  let previewRemainder = $derived(
+    previewValid ? selectedChunk.value - previewAmount : 0,
+  );
+
+  // Initialize or reset the workshop
   function resetWorkshop(start, subtract) {
-    nextChunkId = 1;
+    nextChunkId = 0;
 
     remaining = start;
     history = [];
     selectedChunkId = null;
     splitAmount = "";
-    feedback = "";
-    answer = "";
-    answerFeedback = "";
 
     chunks = subtract > 0 ? [{ id: nextChunkId++, value: subtract }] : [];
+
+    answer = "";
+    feedback = "Choose a chunk to get started.";
+
+    showHint = false;
+    showWorkedExample = false;
+    showMathJournal = false;
   }
 
+  // Reset when a different problem is loaded
   $effect(() => {
-    const start = firstNumber;
-    const subtract = secondNumber;
-
-    resetWorkshop(start, subtract);
+    resetWorkshop(firstNumber, secondNumber);
   });
 
-  // Select a chunk to work with.
+  // Select a chunk
   function selectChunk(id) {
-    selectedChunkId = id;
+    selectedChunkId = selectedChunkId === id ? null : id;
+
+    if (selectedChunkId === null) {
+      splitAmount = "";
+      feedback = "Choose a chunk to get started.";
+      return;
+    }
+
     const chunk = chunks.find((item) => item.id === id);
 
-    // Suggest tens and ones as a starting point.
-    splitAmount =
-      chunk.value >= 10 ? String(Math.floor(chunk.value / 10) * 10) : "";
+    const tens = Math.floor(chunk.value / 10) * 10;
 
-    feedback = "";
+    splitAmount = String(1);
+
+    feedback = `You selected ${chunk.value}. How would you like to break it apart?`;
   }
 
-  // Split a chunk into two smaller chunks.
+  // Split a chunk into two smaller chunks
   function splitChunk() {
     if (!selectedChunk) return;
 
@@ -74,28 +98,29 @@
       amount <= 0 ||
       amount >= selectedChunk.value
     ) {
-      feedback = "Choose an amount smaller than the chunk.";
+      feedback = "Choose an amount smaller than the selected chunk.";
       return;
     }
 
-    const remainder = selectedChunk.value - amount;
+    const remainderOfChunk = selectedChunk.value - amount;
     const selectedId = selectedChunk.id;
 
     chunks = chunks.flatMap((chunk) =>
       chunk.id === selectedId
         ? [
             { id: nextChunkId++, value: amount },
-            { id: nextChunkId++, value: remainder },
+            { id: nextChunkId++, value: remainderOfChunk },
           ]
         : [chunk],
     );
 
     selectedChunkId = null;
     splitAmount = "";
-    feedback = `${amount} and ${remainder} are ready!`;
+
+    feedback = `${amount} and ${remainderOfChunk} are ready! Together they still equal ${amount + remainderOfChunk}.`;
   }
 
-  // Quickly split into tens and ones.
+  // Split into tens and ones
   function splitTensAndOnes() {
     if (!selectedChunk) return;
 
@@ -108,7 +133,7 @@
     splitChunk();
   }
 
-  // Subtract a selected chunk from the running total.
+  // Subtract a selected chunk
   function subtractChunk() {
     if (!selectedChunk) return;
 
@@ -124,7 +149,9 @@
     history = [
       ...history,
       {
+        id: nextChunkId++,
         amount: value,
+        startingValue: remaining,
         result,
       },
     ];
@@ -134,260 +161,467 @@
 
     selectedChunkId = null;
     splitAmount = "";
-    feedback = `${value} subtracted!`;
+
+    feedback = `${value} subtracted! ${remaining} remains.`;
+  }
+
+  // Check the learner's answer
+  function checkAnswer() {
+    if (!isComplete || answer === "" || answer === null) return;
+
+    if (Number(answer) === expectedAnswer) {
+      feedback = "That's right! You solved it!";
+    } else {
+      feedback = "Not quite. Check your calculations and try again.";
+    }
+  }
+
+  // Restart
+  function reset() {
+    resetWorkshop(firstNumber, secondNumber);
   }
 </script>
 
-<section class="chunking-workshop">
+<section class="workshop">
   <header>
-    <h2>Chunking Workshop</h2>
-    <p>Break apart the number and subtract in manageable chunks.</p>
+    <h1>Chunking Workshop</h1>
   </header>
 
-  <div class="problem">
-    <span>{firstNumber}</span>
-    <span>−</span>
-    <span>{secondNumber}</span>
-    <span>=</span>
-    <span>?</span>
+  <!-- TOP: FEEDBACK -->
+  <div class="feedback" aria-live="polite">
+    {feedback}
   </div>
 
-  <div class="answer-entry">
-    <label for="chunking-answer">My answer:</label>
-
-    <input
-      id="chunking-answer"
-      type="number"
-      step="1"
-      bind:value={answer}
-      placeholder="?"
-      aria-label="Enter your answer"
-    />
-  </div>
-
-  <div class="workspace">
-    <div class="work-area">
-      <div class="remaining-area">
-        <span class="section-label">Number remaining</span>
-        <strong class="remaining-number">{remaining}</strong>
-      </div>
-
-      <div class="chunks-area">
-        <span class="section-label">Your subtraction chunks</span>
-
-        <div class="chunks">
-          {#each chunks as chunk (chunk.id)}
-            <button
-              class="chunk"
-              class:selected={selectedChunkId === chunk.id}
-              onclick={() => selectChunk(chunk.id)}
-            >
-              {chunk.value}
-            </button>
-          {:else}
-            <span class="empty-message">All chunks subtracted!</span>
-          {/each}
-        </div>
-      </div>
-    </div>
-    <div class="actions">
-      {#if selectedChunk}
-        <div class="selected-label">
-          Selected chunk: <strong>{selectedChunk.value}</strong>
-        </div>
-
-        <button class="primary-button" onclick={subtractChunk}>
-          Subtract {selectedChunk.value}
-        </button>
-
-        {#if selectedChunk.value >= 2}
-          <div class="split-area">
-            <label for="split-amount"> Split into two chunks </label>
-
-            <div class="split-controls">
-              <input
-                id="split-amount"
-                type="number"
-                min="1"
-                max={selectedChunk.value - 1}
-                bind:value={splitAmount}
-                onkeydown={(event) => {
-                  if (event.key === "Enter") splitChunk();
-                }}
-              />
-
-              <button class="secondary-button" onclick={splitChunk}>
-                Split
-              </button>
-            </div>
-
-            {#if selectedChunk.value >= 10 && selectedChunk.value % 10 !== 0}
-              <button class="text-button" onclick={splitTensAndOnes}>
-                Split into tens and ones
-              </button>
-            {/if}
-          </div>
-        {/if}
-      {:else}
-        <span class="section-label">Chunk Actions</span>
-        <p class="empty-message">Select a chunk to get started</p>
-      {/if}
-    </div>
-  </div>
-
-  {#if history.length > 0}
-    <div class="calculation">
-      <span class="section-label">Your calculations</span>
-
-      <div class="calculation-list">
-        {#each history as step, index}
-          <div class="calculation-step">
-            <span>{index === 0 ? firstNumber : history[index - 1].result}</span>
-            <span>− {step.amount}</span>
-            <span>= {step.result}</span>
-          </div>
-        {/each}
-      </div>
-    </div>
-  {/if}
-
+  <!-- COMPLETION ACTIONS -->
   {#if isComplete}
-    <div class="answer-check">
+    <div class="completion-actions">
+      <button class="secondary" onclick={reset}> Start again </button>
+
+      <button class="action-button" onclick={onReturnToProblem}>
+        Return to problem
+      </button>
+
       <button
-        class="primary-button"
+        class="action-button"
         onclick={checkAnswer}
-        disabled={answer.trim() === ""}
+        disabled={answer === "" || answer === null}
       >
         Check my answer
       </button>
-
-      {#if answerFeedback}
-        <p class="answer-feedback" aria-live="polite">
-          {answerFeedback}
-        </p>
-      {/if}
     </div>
   {/if}
 
-  {#if feedback}
-    <p class="feedback" aria-live="polite">{feedback}</p>
-  {/if}
+  <div class="workshop-layout">
+    <div class="block-workshop">
+      <!-- PROBLEM AND ANSWER -->
+      <div class="problem-heading">
+        <strong>{firstNumber} − {secondNumber} = ?</strong>
 
-  {#if isComplete}
-    <div class="complete">
-      <h3>Problem solved!</h3>
-      <div class="final-answer">
-        {firstNumber} − {secondNumber} = {remaining}
+        <div class="answer-entry">
+          <label for="chunking-answer">My answer:</label>
+
+          <input
+            id="chunking-answer"
+            type="number"
+            step="1"
+            bind:value={answer}
+            placeholder="?"
+            aria-label="Enter your answer"
+          />
+        </div>
+
+        <!-- WORKSHOP ROWS -->
+        <div class="workshop-rows">
+          <!-- ROW 1: REMAINING NUMBER AND CHUNK ACTIONS -->
+          <div class="workshop-row">
+            <div class="working-area">
+              <div class="remaining-area">
+                <span class="section-label">Number remaining</span>
+                <strong class="remaining-number">{remaining}</strong>
+              </div>
+
+              <div class="chunks-area">
+                <h2>Your subtraction chunks</h2>
+
+                <div class="chunks">
+                  {#each chunks as chunk (chunk.id)}
+                    <button
+                      class="chunk"
+                      class:selected={selectedChunkId === chunk.id}
+                      onclick={() => selectChunk(chunk.id)}
+                      aria-pressed={selectedChunkId === chunk.id}
+                      aria-label={`Select chunk ${chunk.value}`}
+                    >
+                      {chunk.value}
+                    </button>
+                  {:else}
+                    <span class="empty-message">All chunks subtracted!</span>
+                  {/each}
+
+                  {#if selectedChunk && previewValid}
+                    <button class="chunk preview-chunk" disabled>
+                      {previewAmount}
+                    </button>
+
+                    <span class="preview-plus">+</span>
+
+                    <button class="chunk preview-chunk" disabled>
+                      {previewRemainder}
+                    </button>
+                  {/if}
+
+                  <p class="chunk-instruction">
+                    {#if isComplete}
+                      All your chunks have been subtracted!
+                    {:else if selectedChunk}
+                      You selected {selectedChunk.value}.
+                    {:else}
+                      Select a chunk to split it or subtract it.
+                    {/if}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <!-- CHUNK ACTION PANEL: SIBLING OF WORKING-AREA -->
+            <aside class="action-panel">
+              <div class="value-card">
+                <span>Remaining</span>
+                <strong>{remaining}</strong>
+              </div>
+
+              <h3>Chunk actions</h3>
+
+              {#if selectedChunk}
+                <div class="selected-label">
+                  Selected: <strong>{selectedChunk.value}</strong>
+                </div>
+
+                <button
+                  class="action-button"
+                  class:action-ready={true}
+                  onclick={subtractChunk}
+                >
+                  Subtract {selectedChunk.value}
+                </button>
+
+                {#if selectedChunk.value >= 2}
+                  <div class="split-area">
+                    <label for="split-amount">Split into two chunks</label>
+
+                    <input
+                      id="split-amount"
+                      type="number"
+                      min="1"
+                      max={selectedChunk.value - 1}
+                      bind:value={splitAmount}
+                    />
+
+                    <button class="action-button" onclick={splitChunk}>
+                      Split
+                    </button>
+
+                    {#if selectedChunk.value >= 10 && selectedChunk.value % 10 !== 0}
+                      <button class="secondary" onclick={splitTensAndOnes}>
+                        Split into tens and ones
+                      </button>
+                    {/if}
+                  </div>
+                {/if}
+              {:else}
+                <p class="empty-message">Select a chunk to get started.</p>
+              {/if}
+            </aside>
+
+            <!-- ROW 2: SUBTRACTION HISTORY -->
+            <div class="workshop-row">
+              <div class="calculation-area">
+                <h2>Subtraction steps</h2>
+
+                <div class="calculation-list">
+                  {#if history.length === 0}
+                    <span class="empty-message">
+                      Your subtraction steps will appear here.
+                    </span>
+                  {:else}
+                    {#each history as step, index (step.id)}
+                      <div class="calculation-step">
+                        <span>
+                          {step.startingValue} − {step.amount}
+                        </span>
+                        <strong>= {step.result}</strong>
+                      </div>
+                    {/each}
+                  {/if}
+                </div>
+              </div>
+
+              <aside class="action-panel">
+                <div class="value-card">
+                  <span>Total subtracted</span>
+                  <strong>{totalSubtracted}</strong>
+                </div>
+
+                <div class="value-card">
+                  <span>Left to subtract</span>
+                  <strong>{remaining - expectedAnswer}</strong>
+                </div>
+              </aside>
+            </div>
+          </div>
+
+          <!-- MATH JOURNAL -->
+          <aside class="math-journal" class:collapsed={!showMathJournal}>
+            <button
+              class="journal-toggle"
+              onclick={() => (showMathJournal = !showMathJournal)}
+              aria-expanded={showMathJournal}
+            >
+              <span>Math Journal</span>
+              <span>{showMathJournal ? "▲" : "▼"}</span>
+            </button>
+
+            {#if showMathJournal}
+              <p>
+                Original equation: {firstNumber} − {secondNumber} = ?
+              </p>
+
+              <p class="journal-subtitle">
+                Watch how we break apart and subtract the chunks.
+              </p>
+
+              <div class="journal-step" class:active={history.length === 0}>
+                <span class="step-number">1</span>
+                <div>
+                  <strong>Start with the number</strong>
+                  <p>{firstNumber}</p>
+                  <small>We need to subtract {secondNumber}.</small>
+                </div>
+              </div>
+
+              {#if history.length > 0}
+                {#each history as step, index (step.id)}
+                  <div class="journal-step active">
+                    <span class="step-number">{index + 2}</span>
+                    <div>
+                      <strong>Subtract {step.amount}</strong>
+                      <p>
+                        {step.startingValue} − {step.amount} = {step.result}
+                      </p>
+                    </div>
+                  </div>
+                {/each}
+              {:else}
+                <div class="journal-step pending">
+                  <span class="step-number">2</span>
+                  <div>
+                    <strong>Break apart</strong>
+                    <p>Split {secondNumber} into smaller chunks.</p>
+                  </div>
+                </div>
+              {/if}
+
+              {#if isComplete}
+                <div class="journal-answer">
+                  <span>Your answer</span>
+                  <strong>{remaining}</strong>
+                </div>
+              {/if}
+            {/if}
+          </aside>
+
+          <!-- HELP ACTIONS -->
+          <div class="help-actions">
+            <button class="secondary" onclick={() => (showHint = !showHint)}>
+              {showHint ? "Hide hint" : "Show hint"}
+            </button>
+
+            <button
+              class="secondary"
+              onclick={() => (showWorkedExample = !showWorkedExample)}
+            >
+              {showWorkedExample ? "Hide example" : "Worked example"}
+            </button>
+
+            <button class="secondary" onclick={reset}> Start again </button>
+          </div>
+
+          {#if showHint}
+            <aside class="help-panel">
+              <h3>Hint</h3>
+
+              {#if isComplete}
+                You subtracted all the chunks! Your answer is {remaining}.
+              {:else if selectedChunk}
+                You can subtract {selectedChunk.value} now, or break it into smaller
+                chunks first.
+              {:else}
+                Think about breaking {secondNumber} into tens and ones, or other
+                manageable numbers. Select a chunk to get started.
+              {/if}
+            </aside>
+          {/if}
+
+          {#if showWorkedExample}
+            <aside class="help-panel">
+              <h3>Worked example: {firstNumber} − {secondNumber}</h3>
+
+              <ol>
+                <li>Start with {firstNumber}.</li>
+                <li>Break {secondNumber} into smaller chunks.</li>
+                <li>Subtract one chunk at a time.</li>
+                <li>Keep track of the amount remaining.</li>
+                <li>Answer: {expectedAnswer}.</li>
+              </ol>
+            </aside>
+          {/if}
+        </div>
       </div>
-      <button
-        class="secondary-button"
-        onclick={() => resetWorkshop(firstNumber, secondNumber)}
-      >
-        Try again
-      </button>
     </div>
-  {/if}
+  </div>
 </section>
 
 <style>
-  .chunking-workshop {
-    width: 100%;
-    max-width: 850px;
+  .workshop {
+    max-width: 1050px;
     margin: 0 auto;
-    padding: 20px;
-    color: #334155;
+    padding: 1rem;
+    color: #333;
+    font-family: sans-serif;
   }
 
   header {
     text-align: center;
-    margin-bottom: 20px;
+    margin-bottom: 1.25rem;
   }
 
-  h2 {
-    margin: 0 0 6px;
-    font-size: 1.4rem;
+  header h1 {
+    margin-bottom: 0.4rem;
   }
 
-  header p {
-    margin: 0;
-    color: #64748b;
-    font-size: 0.9rem;
+  .workshop-layout,
+  .block-workshop {
+    min-width: 0;
   }
 
-  .problem {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    gap: 16px;
-    padding: 18px;
-    margin-bottom: 20px;
-    background: #f1f5f9;
-    border-radius: 12px;
-    font-size: 2rem;
-    font-weight: 700;
-  }
-
-  .workspace {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 190px;
-    gap: 16px;
-    align-items: start;
-  }
-
-  .work-area {
-    display: grid;
-    gap: 16px;
-  }
-
-  @media (max-width: 600px) {
-    .workspace {
-      grid-template-columns: 1fr;
-    }
-
-    .actions {
-      position: static;
-    }
-  }
-
-  .remaining-area,
-  .chunks-area {
-    min-height: 100px;
-    padding: 16px;
-    border: 2px solid #e2e8f0;
-    border-radius: 12px;
-    background: #ffffff;
-  }
-
-  .remaining-area {
-    text-align: center;
+  .feedback {
+    min-height: 1.5rem;
     background: #eff6ff;
+    border-radius: 10px;
+    padding: 0.9rem;
+    margin-top: 1rem;
+    text-align: center;
   }
 
-  .section-label {
-    display: block;
-    margin-bottom: 10px;
-    color: #64748b;
-    font-size: 0.8rem;
+  .problem-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.75rem;
+  }
+
+  .problem-heading > strong {
+    color: #2563eb;
+    font-size: 1.2rem;
+  }
+
+  .answer-entry {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .answer-entry label {
     font-weight: 600;
   }
 
+  .answer-entry input {
+    width: 85px;
+    min-height: 42px;
+    padding: 0.4rem;
+    border: 2px solid #93c5fd;
+    border-radius: 8px;
+    font-size: 1.2rem;
+    text-align: center;
+  }
+
+  .workshop-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .workshop-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 190px;
+    gap: 0.75rem;
+    align-items: stretch;
+  }
+
+  .working-area {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-width: 0;
+    padding: 0.75rem;
+    background: #f8fafc;
+    border: 2px solid #cbd5e1;
+    border-radius: 12px;
+  }
+
+  .remaining-area {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem;
+    background: #eff6ff;
+    border: 2px solid #93c5fd;
+    border-radius: 10px;
+  }
+
   .remaining-number {
-    display: block;
-    font-size: 2.2rem;
+    font-size: 1.8rem;
     color: #2563eb;
+  }
+
+  .section-label {
+    color: #64748b;
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+
+  .chunks-area,
+  .calculation-area {
+    min-width: 0;
+    padding: 0.75rem;
+    background: white;
+    border: 2px solid #ddd;
+    border-radius: 12px;
+  }
+
+  .chunks-area {
+    display: flex;
+    flex-direction: column;
   }
 
   .chunks {
     display: flex;
     flex-wrap: wrap;
-    gap: 10px;
-    min-height: 45px;
+    justify-content: flex-start;
     align-items: center;
+    align-content: flex-start;
+    gap: 0.5rem;
+    height: 130px;
+    overflow-y: auto;
   }
 
   .chunk {
-    min-width: 65px;
+    min-width: 55px;
     min-height: 48px;
+    padding: 0.5rem;
     border: 2px solid #93c5fd;
     border-radius: 9px;
     background: #dbeafe;
@@ -397,14 +631,80 @@
     cursor: pointer;
   }
 
+  .chunk:hover:not(:disabled) {
+    background: #bfdbfe;
+  }
+
   .chunk.selected {
     border-color: #2563eb;
     background: #bfdbfe;
-    box-shadow: 0 0 0 3px #93c5fd;
+    outline: 3px solid #93c5fd;
+    transform: translateY(-2px);
+  }
+
+  .chunk-instruction {
+    min-height: 1.2rem;
+    margin: 0.5rem 0 0;
+    color: #64748b;
+    font-size: 0.85rem;
+  }
+
+  .action-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    min-width: 0;
+    padding: 0.75rem;
+    background: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+  }
+
+  .action-panel h3 {
+    margin: 0.25rem 0;
+    font-size: 1rem;
+  }
+
+  .value-card {
+    padding: 0.65rem;
+    background: white;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    text-align: center;
+  }
+
+  .value-card span {
+    display: block;
+    color: #64748b;
+    font-size: 0.8rem;
+  }
+
+  .value-card strong {
+    display: block;
+    font-size: 1.6rem;
+  }
+
+  .selected-label {
+    font-size: 0.9rem;
   }
 
   button {
-    font: inherit;
+    border: 0;
+    border-radius: 8px;
+    padding: 0.7rem 0.9rem;
+    background: #2563eb;
+    color: white;
+    font-size: 0.95rem;
+    cursor: pointer;
+  }
+
+  button:hover:not(:disabled) {
+    background: #1d4ed8;
+  }
+
+  button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
   }
 
   button:focus-visible,
@@ -413,150 +713,306 @@
     outline-offset: 3px;
   }
 
-  .actions {
-    display: grid;
-    gap: 12px;
-    padding: 16px;
-    border-radius: 12px;
-    background: #f8fafc;
-  }
-
-  .selected-label {
-    font-size: 0.95rem;
-  }
-
-  .primary-button,
-  .secondary-button {
+  .action-panel .action-button {
+    width: 100%;
     min-height: 44px;
-    padding: 9px 16px;
-    border: none;
-    border-radius: 8px;
-    font-weight: 600;
-    cursor: pointer;
+    line-height: 1.25;
   }
 
-  .primary-button {
+  .action-panel .action-button:disabled {
+    background: #cbd5e1;
+    color: #64748b;
+    opacity: 1;
+  }
+
+  .action-panel .action-button.action-ready {
     background: #2563eb;
-    color: white;
   }
 
-  .secondary-button {
-    background: #e2e8f0;
-    color: #334155;
+  .secondary {
+    background: #64748b;
+  }
+
+  .secondary:hover:not(:disabled) {
+    background: #475569;
   }
 
   .split-area {
-    display: grid;
-    gap: 8px;
-  }
-
-  .split-controls {
     display: flex;
-    gap: 8px;
+    flex-direction: column;
+    gap: 0.5rem;
   }
 
-  input {
-    width: 100px;
-    min-height: 42px;
-    padding: 6px 10px;
-    border: 1px solid #cbd5e1;
+  .split-area label {
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+
+  .split-area input {
+    width: 100%;
+    min-height: 40px;
+    padding: 0.4rem;
+    border: 2px solid #93c5fd;
     border-radius: 8px;
     font-size: 1rem;
+    text-align: center;
   }
 
-  .text-button {
-    justify-self: start;
-    padding: 4px 0;
-    border: none;
-    background: none;
-    color: #2563eb;
-    font-size: 0.85rem;
-    cursor: pointer;
-  }
-
-  .calculation {
-    margin-top: 20px;
-    padding: 16px;
-    border-radius: 12px;
-    background: #f8fafc;
+  .calculation-area {
+    background: #fff7ed;
+    border-color: #fed7aa;
   }
 
   .calculation-list {
-    display: grid;
-    gap: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
   }
 
   .calculation-step {
     display: flex;
     justify-content: space-between;
-    gap: 8px;
-    padding: 9px 12px;
-    border-radius: 7px;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.6rem 0.75rem;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
     background: white;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
 
-  .feedback {
-    color: #475569;
-    font-size: 0.9rem;
-  }
-
   .empty-message {
-    color: #16a34a;
-    font-weight: 600;
+    color: #64748b;
+    font-size: 0.85rem;
   }
 
-  .complete {
-    margin-top: 20px;
-    padding: 18px;
-    text-align: center;
+  .math-journal {
+    min-width: 0;
+    margin-top: 0.75rem;
+    padding: 1rem;
+    background: #fafafa;
+    border: 2px solid #ddd;
     border-radius: 12px;
-    background: #dcfce7;
   }
 
-  .complete h3 {
-    margin: 0 0 10px;
-    color: #166534;
+  .math-journal.collapsed {
+    padding: 0.5rem;
   }
 
-  .final-answer {
-    margin-bottom: 14px;
-    font-size: 1.6rem;
-    font-weight: 700;
-    color: #166534;
-  }
-
-  .answer-entry {
+  .journal-toggle {
     display: flex;
-    justify-content: center;
+    justify-content: space-between;
     align-items: center;
-    gap: 10px;
-    margin: 0 0 20px;
-    font-weight: 600;
+    width: 100%;
+    background: #e2e8f0;
+    color: #334155;
+    font-weight: bold;
+    text-align: left;
   }
 
-  .answer-entry input {
-    width: 85px;
-    min-height: 42px;
-    padding: 6px;
-    border: 2px solid #93c5fd;
-    border-radius: 8px;
-    font-size: 1.2rem;
-    text-align: center;
+  .journal-toggle:hover {
+    background: #cbd5e1;
   }
 
-  .answer-check {
-    margin-top: 16px;
-    padding: 16px;
-    border: 1px solid #bfdbfe;
-    border-radius: 12px;
+  .journal-subtitle {
+    color: #64748b;
+    font-size: 0.85rem;
+  }
+
+  .journal-step {
+    display: flex;
+    gap: 0.6rem;
+    padding: 0.75rem 0;
+    border-bottom: 1px solid #ddd;
+  }
+
+  .journal-step.active {
+    padding: 0.75rem;
+    margin: 0.25rem 0;
     background: #eff6ff;
+    border-radius: 8px;
+  }
+
+  .journal-step.pending {
+    opacity: 0.55;
+  }
+
+  .step-number {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 25px;
+    height: 25px;
+    border-radius: 50%;
+    background: #64748b;
+    color: white;
+    font-weight: bold;
+  }
+
+  .journal-step.active .step-number {
+    background: #2563eb;
+  }
+
+  .journal-step p {
+    margin: 0.4rem 0;
+    font-size: 0.95rem;
+  }
+
+  .journal-step small {
+    color: #64748b;
+  }
+
+  .journal-answer {
+    margin-top: 1rem;
+    padding: 1rem;
+    background: #dcfce7;
+    border-radius: 10px;
     text-align: center;
   }
 
-  .answer-feedback {
-    margin-bottom: 0;
-    font-weight: 600;
+  .journal-answer span {
+    display: block;
+    color: #166534;
+  }
+
+  .journal-answer strong {
+    display: block;
+    font-size: 2rem;
+    color: #15803d;
+  }
+
+  .help-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+  }
+
+  .help-panel {
+    margin-top: 0.75rem;
+    padding: 1rem;
+    background: #fef3c7;
+    border-radius: 10px;
+  }
+
+  .completion-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    margin: 0.75rem 0;
+    padding: 0.75rem;
+    background: #dcfce7;
+    border: 1px solid #86efac;
+    border-radius: 12px;
+  }
+
+  .completion-actions button {
+    flex: 1 1 160px;
+    min-width: 140px;
+  }
+
+  @media (max-width: 650px) {
+    .workshop-row {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .action-panel {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .action-panel h3 {
+      grid-column: 1 / -1;
+    }
+
+    .value-card {
+      grid-column: 1 / -1;
+    }
+  }
+
+  @media (max-width: 450px) {
+    .completion-actions {
+      flex-direction: column;
+    }
+
+    .completion-actions button {
+      width: 100%;
+    }
+  }
+
+  @media (max-height: 750px) {
+    .workshop {
+      padding: 0.5rem;
+    }
+
+    header {
+      margin-bottom: 0.5rem;
+    }
+
+    header h1 {
+      font-size: clamp(1.5rem, 4vh, 2.2rem);
+      margin: 0;
+    }
+
+    .feedback {
+      padding: 0.5rem;
+      margin-top: 0.5rem;
+    }
+
+    .workshop-rows {
+      gap: 0.5rem;
+    }
+
+    .working-area,
+    .calculation-area {
+      padding: 0.5rem;
+    }
+
+    .chunks {
+      min-height: 50px;
+    }
+
+    .action-panel {
+      padding: 0.5rem;
+      gap: 0.4rem;
+    }
+
+    .value-card {
+      padding: 0.4rem;
+    }
+
+    .value-card strong {
+      font-size: 1.4rem;
+    }
+
+    .action-panel .action-button {
+      min-height: 42px;
+      padding: 0.4rem;
+      font-size: 0.85rem;
+    }
+
+    .help-actions {
+      margin-top: 0.4rem;
+    }
+
+    .help-actions button {
+      padding: 0.5rem 0.7rem;
+    }
+  }
+  .preview-chunk:disabled {
+    opacity: 0.5;
+    box-shadow: 0 3px 8px rgb(37 99 235 / 35%);
+    cursor: default;
+  }
+
+  .preview-plus {
+    color: #64748b;
+    font-weight: bold;
+    font-size: 1.1rem;
   }
 </style>
