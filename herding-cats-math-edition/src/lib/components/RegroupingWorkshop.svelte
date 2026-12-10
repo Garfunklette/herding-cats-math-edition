@@ -1,23 +1,29 @@
 <script>
-  const startTens = 6;
-  const startOnes = 4;
-  const subtractTens = 3;
-  const subtractOnes = 8;
+  let { firstNumber, secondNumber } = $props();
 
-  let tens = startTens;
-  let ones = startOnes;
+  //Break the problem into place values.
+  const startTens = Math.floor(firstNumber / 10);
+  const startOnes = firstNumber % 10;
+  const subtractTens = Math.floor(secondNumber / 10);
+  const subtractOnes = secondNumber % 10;
 
-  let exchanged = false;
-  let onesSubtracted = false;
-  let tensSubtracted = false;
+  const requiresRegrouping = startOnes < subtractOnes;
 
-  let showHint = false;
-  let showWorkedExample = false;
+  //Workshop state
+  let tens = $state(startTens);
+  let ones = $state(startOnes);
 
-  let feedback = "Let's look at the ones first.";
+  let exchanged = $state(false);
+  let onesSubtracted = $state(false);
+  let tensSubtracted = $state(false);
 
-  $: complete = tensSubtracted;
-  $: currentNumber = tens * 10 + ones;
+  let showHint = $state(false);
+  let showWorkedExample = $state(false);
+
+  let feedback = $state("Let's look at the ones first.");
+
+  let complete = $derived(tensSubtracted);
+  let currentNumber = $derived(tens * 10 + ones);
 
   function exchangeTen() {
     if (exchanged) return;
@@ -35,7 +41,7 @@
   }
 
   function subtractTheOnes() {
-    if (!exchanged) {
+    if (requiresRegrouping && !exchanged) {
       feedback = "Let's exchange one ten first.";
       return;
     }
@@ -45,7 +51,7 @@
     ones -= subtractOnes;
     onesSubtracted = true;
 
-    feedback = "Well done! You have 6 ones left.";
+    feedback = `Well done! You have ${ones} ones left.`;
   }
 
   function subtractTheTens() {
@@ -59,7 +65,7 @@
     tens -= subtractTens;
     tensSubtracted = true;
 
-    feedback = "You solved it! 2 tens and 6 ones make 26.";
+    feedback = `You solved it! ${currentNumber} is the answer.`;
   }
 
   function reset() {
@@ -77,22 +83,18 @@
   }
 </script>
 
-<svelte:head>
-  <title>Regrouping Workshop</title>
-</svelte:head>
-
 <section class="workshop">
   <header>
-    <h1>Regrouping Workshop</h1>
-    <p>Let's solve 64 − 38 together!</p>
+    <h1 id="workshop-title">Regrouping Workshop</h1>
+    <p>Let's solve {firstNumber} − {secondNumber} together!</p>
   </header>
 
   <div class="problem">
-    <span>64</span>
+    <span>{firstNumber}</span>
     <span>−</span>
-    <span>38</span>
+    <span>{secondNumber}</span>
     <span>=</span>
-    <span>{complete ? "26" : "?"}</span>
+    <span>{complete ? currentNumber : "?"}</span>
   </div>
 
   <div class="number-display">
@@ -136,16 +138,20 @@
   </div>
 
   <div class="actions">
-    {#if !exchanged}
+    {#if !onesSubtracted && requiresRegrouping && !exchanged}
       <button onclick={exchangeTen}> Exchange one ten for ten ones </button>
     {:else if !onesSubtracted}
-      <button onclick={subtractTheOnes}> Subtract 8 ones </button>
+      <button onclick={subtractTheOnes}>
+        Subtract {subtractOnes} ones
+      </button>
     {:else if !tensSubtracted}
-      <button onclick={subtractTheTens}> Subtract 3 tens </button>
+      <button onclick={subtractTheTens}>
+        Subtract {subtractTens} tens
+      </button>
     {:else}
       <div class="success">
         <h2>Great work!</h2>
-        <p>64 − 38 = 26</p>
+        <p>{firstNumber} − {secondNumber} = {currentNumber}</p>
       </div>
     {/if}
 
@@ -166,32 +172,42 @@
   {#if showHint}
     <aside class="hint">
       <h2>Hint</h2>
-      {#if !exchanged}
-        Can you take 8 ones away from 4 ones? Try exchanging one ten for ten
-        ones.
+      {#if !onesSubtracted && requiresRegrouping && !exchanged}
+        Can you take {subtractOnes} ones away from {ones} ones? Try exchanging one
+        ten for ten ones.
       {:else if !onesSubtracted}
-        You have 14 ones now. What is 14 − 8?
+        You have {ones} ones. What is {ones} − {subtractOnes}?
       {:else if !tensSubtracted}
-        You have 5 tens. What is 5 − 3?
+        You have {tens} tens. What is {tens} − {subtractTens}?
       {:else}
-        You did it! Two tens and six ones make 26.
+        You did it! {currentNumber} is your answer.
       {/if}
     </aside>
   {/if}
 
   {#if showWorkedExample}
     <aside class="worked-example">
-      <h2>Worked example: 64 − 38</h2>
+      <h2>Worked example: {firstNumber} − {secondNumber}</h2>
       <ol>
-        <li>Start with 6 tens and 4 ones.</li>
-        <li>Exchange one ten: 5 tens and 14 ones.</li>
-        <li>Subtract 8 ones: 6 ones remain.</li>
-        <li>Subtract 3 tens: 2 tens remain.</li>
-        <li>Answer: 26.</li>
+        <li>Start with {startTens} tens and {startOnes} ones.</li>
+        {#if requiresRegrouping}
+          <li>
+            Exchange one ten: {startTens - 1} tens and {startOnes + 10} ones.
+          </li>
+        {:else}
+          <li>No exchange needed! There are enough ones to subtract.</li>
+        {/if}
+        <li>
+          Subtract {subtractOnes} ones.
+        </li>
+        <li>
+          Subtract {subtractTens} tens.
+        </li>
+        <li>Answer: {firstNumber - secondNumber}.</li>
       </ol>
       <p>
-        We haven't changed the total value. We have just represented 64 in a
-        different way!
+        We haven't changed the total value. We have just represented the number
+        in a different way!
       </p>
     </aside>
   {/if}

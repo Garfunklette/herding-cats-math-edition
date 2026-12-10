@@ -26,6 +26,7 @@
         {#each rescuedCats as cat (cat.id)}
           <article class="cat">
             <CatPortrait {cat} />
+            <p>{cat.name}</p>
           </article>
         {/each}
       </div>
@@ -56,5 +57,9 @@
     background: #fff8e8;
     border-radius: 16px;
     text-align: center;
+  }
+
+  .cat p {
+    margin-top: 8px;
   }
 </style>
