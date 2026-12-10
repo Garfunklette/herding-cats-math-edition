@@ -1,7 +1,9 @@
 <script>
-  let { firstNumber, secondNumber } = $props();
+  import { scale, fly } from "svelte/transition";
 
-  //Break the problem into place values.
+  let { firstNumber, secondNumber, onReturnToProblem } = $props();
+
+  // Place values
   const startTens = Math.floor(firstNumber / 10);
   const startOnes = firstNumber % 10;
   const subtractTens = Math.floor(secondNumber / 10);
@@ -9,10 +11,25 @@
 
   const requiresRegrouping = startOnes < subtractOnes;
 
-  //Workshop state
-  let tens = $state(startTens);
-  let ones = $state(startOnes);
+  // Give every block a unique identity
+  let nextBlockId = 0;
 
+  function createBlocks(count) {
+    return Array.from({ length: count }, () => ({
+      id: nextBlockId++,
+    }));
+  }
+
+  // Working blocks
+  let tensBlocks = $state(createBlocks(startTens));
+  let onesBlocks = $state(createBlocks(startOnes));
+
+  //completed target blocks
+  let completedTargetTens = $state([]);
+  let completedTargetOnes = $state([]);
+
+  // Interaction state
+  let selectedRodId = $state(null);
   let exchanged = $state(false);
   let onesSubtracted = $state(false);
   let tensSubtracted = $state(false);
@@ -22,55 +39,123 @@
 
   let feedback = $state("Let's look at the ones first.");
 
-  let complete = $derived(tensSubtracted);
+  let showMathJournal = $state(false);
+
+  let answer = $state("");
+  let answerFeedback = $state("");
+
+  function checkAnswer() {
+    if (!complete || answer === "" || answer === null) return;
+
+    if (Number(answer) === firstNumber - secondNumber) {
+      answerFeedback = "That's right! You solved it!";
+    } else {
+      answerFeedback =
+        "Not quite. Take another look at your blocks and try again.";
+    }
+
+    feedback = answerFeedback;
+  }
+
+  // Derived values
+  let tens = $derived(tensBlocks.length);
+  let ones = $derived(onesBlocks.length);
+
   let currentNumber = $derived(tens * 10 + ones);
 
+  let complete = $derived(onesSubtracted && tensSubtracted);
+  let remainingOnesNeeded = $derived(Math.max(0, subtractOnes - ones));
+
+  let canExchange = $derived(
+    requiresRegrouping && !exchanged && !onesSubtracted,
+  );
+
+  let canSubtractOnes = $derived(
+    !onesSubtracted &&
+      (!requiresRegrouping || exchanged) &&
+      ones >= subtractOnes,
+  );
+
+  let canSubtractTens = $derived(onesSubtracted && !tensSubtracted);
+
+  let remainingToSubtract = $derived(
+    (subtractTens - completedTargetTens.length) * 10 +
+      (subtractOnes - completedTargetOnes.length),
+  );
+
+  // Select a ten rod that is NOT marked for subtraction
+  function selectRod(id) {
+    if (!canExchange) return;
+
+    selectedRodId = selectedRodId === id ? null : id;
+
+    feedback =
+      selectedRodId === null
+        ? "Choose a ten to exchange."
+        : "You selected a ten! Trade it for ten ones.";
+  }
+
+  // Exchange one ten for ten ones
   function exchangeTen() {
-    if (exchanged) return;
+    if (selectedRodId === null || !canExchange) return;
 
-    if (tens === 0) {
-      feedback = "There isn't a ten to exchange.";
-      return;
-    }
+    tensBlocks = tensBlocks.filter((rod) => rod.id !== selectedRodId);
 
-    tens -= 1;
-    ones += 10;
+    selectedRodId = null;
+
+    onesBlocks = [...onesBlocks, ...createBlocks(10)];
+
     exchanged = true;
 
-    feedback = "Great exchange! One ten became ten ones.";
+    feedback =
+      "Great exchange! One ten became ten ones. We haven't changed the total value!";
   }
 
+  // Subtract the ones
   function subtractTheOnes() {
     if (requiresRegrouping && !exchanged) {
-      feedback = "Let's exchange one ten first.";
+      feedback = "We need to exchange a ten first!";
       return;
     }
 
-    if (onesSubtracted) return;
+    if (onesSubtracted || ones < subtractOnes) return;
 
-    ones -= subtractOnes;
+    const taken = subtractOnes === 0 ? [] : onesBlocks.slice(-subtractOnes);
+
+    if (subtractOnes > 0) {
+      onesBlocks = onesBlocks.slice(0, -subtractOnes);
+    }
+
+    completedTargetOnes = taken;
     onesSubtracted = true;
 
-    feedback = `Well done! You have ${ones} ones left.`;
+    feedback = "Wonderful! You filled the ones target!";
   }
 
+  // Subtract the tens
   function subtractTheTens() {
-    if (!onesSubtracted) {
-      feedback = "Let's subtract the ones first.";
-      return;
-    }
+    if (!onesSubtracted || tensSubtracted) return;
 
-    if (tensSubtracted) return;
+    const taken = tensBlocks.slice(0, subtractTens);
 
-    tens -= subtractTens;
+    tensBlocks = tensBlocks.slice(subtractTens);
+    completedTargetTens = taken;
     tensSubtracted = true;
 
-    feedback = `You solved it! ${currentNumber} is the answer.`;
+    feedback = "You filled both targets! Great work!";
   }
 
+  // Reset everything
   function reset() {
-    tens = startTens;
-    ones = startOnes;
+    nextBlockId = 0;
+
+    tensBlocks = createBlocks(startTens);
+    onesBlocks = createBlocks(startOnes);
+
+    completedTargetTens = [];
+    completedTargetOnes = [];
+
+    selectedRodId = null;
 
     exchanged = false;
     onesSubtracted = false;
@@ -80,254 +165,635 @@
     showWorkedExample = false;
 
     feedback = "Let's look at the ones first.";
+
+    answer = "";
+    answerFeedback = "";
   }
 </script>
 
 <section class="workshop">
   <header>
-    <h1 id="workshop-title">Regrouping Workshop</h1>
-    <p>Let's solve {firstNumber} − {secondNumber} together!</p>
+    <h1>Regrouping Workshop</h1>
   </header>
 
-  <div class="problem">
-    <span>{firstNumber}</span>
-    <span>−</span>
-    <span>{secondNumber}</span>
-    <span>=</span>
-    <span>{complete ? currentNumber : "?"}</span>
-  </div>
-
-  <div class="number-display">
-    <div class="place-value">
-      <h2>Tens</h2>
-      <div class="rods" aria-label={`${tens} tens`}>
-        {#each Array(tens) as _, i}
-          <div class="rod" aria-label="One ten">
-            {#each Array(10) as _, j}
-              <span class="rod-segment"></span>
-            {/each}
-          </div>
-        {/each}
-        {#if tens === 0}
-          <span class="empty">No tens remaining</span>
-        {/if}
-      </div>
-      <strong>{tens} tens</strong>
-    </div>
-
-    <div class="place-value">
-      <h2>Ones</h2>
-      <div class="ones" aria-label={`${ones} ones`}>
-        {#each Array(ones) as _, i}
-          <span class="cube" aria-label="One"></span>
-        {/each}
-        {#if ones === 0}
-          <span class="empty">No ones remaining</span>
-        {/if}
-      </div>
-      <strong>{ones} ones</strong>
-    </div>
-  </div>
-
-  <div class="total">
-    Current value: <strong>{currentNumber}</strong>
-  </div>
-
+  <!-- TOP: INSTRUCTIONS-->
   <div class="feedback" aria-live="polite">
-    {feedback}
+    {answerFeedback || feedback}
   </div>
 
-  <div class="actions">
-    {#if !onesSubtracted && requiresRegrouping && !exchanged}
-      <button onclick={exchangeTen}> Exchange one ten for ten ones </button>
-    {:else if !onesSubtracted}
-      <button onclick={subtractTheOnes}>
-        Subtract {subtractOnes} ones
+  <div style="font-size: 0.8rem; color: #666;">
+    Ones: {String(onesSubtracted)} | Tens: {String(tensSubtracted)} | Complete: {String(
+      complete,
+    )} | Working value: {currentNumber}
+  </div>
+
+  {#if complete}
+    <div class="completion-actions">
+      <button class="secondary" onclick={reset}> Start again </button>
+
+      <button class="action-button" onclick={onReturnToProblem}>
+        Return to problem
       </button>
-    {:else if !tensSubtracted}
-      <button onclick={subtractTheTens}>
-        Subtract {subtractTens} tens
+      <button
+        class="action-button"
+        onclick={checkAnswer}
+        disabled={answer === "" || answer === null}
+      >
+        Check my answer
       </button>
-    {:else}
-      <div class="success">
-        <h2>Great work!</h2>
-        <p>{firstNumber} − {secondNumber} = {currentNumber}</p>
+    </div>
+  {/if}
+
+  <div class="workshop-layout">
+    <!-- LEFT: BLOCK WORKSHOP -->
+    <div class="block-workshop">
+      <div class="problem-heading">
+        <strong>{firstNumber} − {secondNumber} = ?</strong>
+
+        <div class="answer-entry">
+          <label for="regrouping-answer">My answer:</label>
+
+          <input
+            id="regrouping-answer"
+            type="number"
+            step="1"
+            bind:value={answer}
+            placeholder="?"
+            aria-label="Enter your answer"
+          />
+        </div>
       </div>
+      <div class="workshop-rows">
+        <!-- ROW 1: WORKING BLOCKS AND ACTIONS -->
+        <div class="workshop-row">
+          <div class="working-area">
+            <div class="number-display">
+              <!-- TENS TRAY -->
+              <div class="place-value">
+                <h2>Tens</h2>
+
+                <div class="blocks">
+                  {#each tensBlocks as rod, i (rod.id)}
+                    <button
+                      class="rod"
+                      class:selected={selectedRodId === rod.id}
+                      class:exchange-ready={canExchange}
+                      onclick={() => selectRod(rod.id)}
+                      disabled={!canExchange}
+                      aria-label={`Select ten rod ${i + 1} for exchange`}
+                      aria-pressed={selectedRodId === rod.id}
+                      in:fly={{ y: -10, duration: 250 }}
+                      out:scale={{ duration: 180 }}
+                    >
+                      {#each Array(10) as _}
+                        <span class="rod-segment"></span>
+                      {/each}
+                    </button>
+                  {/each}
+
+                  {#if tens === 0}
+                    <span class="empty">No tens remaining</span>
+                  {/if}
+                </div>
+
+                <strong>{tens} tens</strong>
+
+                {#if canExchange}
+                  <p class="column-instruction">Select a blue ten to trade.</p>
+                {:else}
+                  <p class="column-instruction"></p>
+                {/if}
+              </div>
+
+              <!-- ONES TRAY -->
+              <div class="place-value">
+                <h2>Ones</h2>
+
+                <div class="blocks">
+                  {#each onesBlocks as cube (cube.id)}
+                    <span
+                      class="cube"
+                      in:scale={{ duration: 220, start: 0.5 }}
+                      out:scale={{ duration: 180 }}
+                      aria-label="One remaining"
+                    ></span>
+                  {/each}
+
+                  {#if ones === 0}
+                    <span class="empty">No ones remaining</span>
+                  {/if}
+                </div>
+
+                <strong>{ones} ones</strong>
+
+                {#if requiresRegrouping && !exchanged}
+                  <p class="column-instruction warning">
+                    Need {remainingOnesNeeded} more ones!
+                  </p>
+                {:else}
+                  <p class="column-instruction"></p>
+                {/if}
+              </div>
+            </div>
+          </div>
+
+          <aside class="action-panel">
+            <div class="value-card">
+              <span>Working value</span>
+              <strong>{currentNumber}</strong>
+            </div>
+
+            <h3>Actions</h3>
+
+            <button
+              class="action-button"
+              class:action-ready={canExchange && selectedRodId !== null}
+              onclick={exchangeTen}
+              disabled={!canExchange || selectedRodId === null}
+            >
+              1. {exchanged
+                ? "Ten exchanged ✓"
+                : requiresRegrouping
+                  ? "Exchange one ten"
+                  : "No exchange needed"}
+            </button>
+
+            <button
+              class="action-button"
+              class:action-ready={canSubtractOnes}
+              onclick={subtractTheOnes}
+              disabled={!canSubtractOnes}
+            >
+              2. {onesSubtracted
+                ? "Ones subtracted ✓"
+                : `Subtract ${subtractOnes} ones`}
+            </button>
+          </aside>
+        </div>
+
+        <!-- ROW 2: TARGET BLOCKS AND FINAL ACTION -->
+        <div class="workshop-row">
+          <div class="target-area">
+            <div class="target-columns">
+              <div class="target-column">
+                <h4>Tens</h4>
+
+                <div class="blocks">
+                  {#each Array(subtractTens) as _, i}
+                    <div
+                      class="rod"
+                      class:completed={i < completedTargetTens.length}
+                    >
+                      {#each Array(10) as _}
+                        <span class="rod-segment"></span>
+                      {/each}
+                    </div>
+                  {/each}
+                </div>
+
+                <strong>
+                  {completedTargetTens.length} / {subtractTens}
+                </strong>
+              </div>
+
+              <div class="target-column">
+                <h4>Ones</h4>
+
+                <div class="blocks">
+                  {#each Array(subtractOnes) as _, i}
+                    <span
+                      class="cube"
+                      class:completed={i < completedTargetOnes.length}
+                    ></span>
+                  {/each}
+                </div>
+
+                <strong>
+                  {completedTargetOnes.length} / {subtractOnes}
+                </strong>
+              </div>
+            </div>
+          </div>
+
+          <aside class="action-panel">
+            <div class="value-card">
+              <span>Left to subtract</span>
+              <strong>{remainingToSubtract}</strong>
+            </div>
+
+            <button
+              class="action-button"
+              class:action-ready={canSubtractTens}
+              onclick={() => {
+                console.log("Subtract tens clicked");
+                subtractTheTens();
+                console.log("Tens after click:", tensSubtracted);
+              }}
+              disabled={!canSubtractTens}
+            >
+              3. {tensSubtracted
+                ? "Tens subtracted ✓"
+                : `Subtract ${subtractTens} tens`}
+            </button>
+          </aside>
+        </div>
+      </div>
+
+      <!-- RIGHT: MATH JOURNAL -->
+      <aside class="math-journal" class:collapsed={!showMathJournal}>
+        <button
+          class="journal-toggle"
+          onclick={() => (showMathJournal = !showMathJournal)}
+          aria-expanded={showMathJournal}
+        >
+          <span>Math Journal</span>
+          <span>{showMathJournal ? "▲" : "▼"}</span>
+        </button>
+
+        {#if showMathJournal}
+          <p>Original equation {firstNumber} − {secondNumber} = ?</p>
+          <p class="journal-subtitle">Watch how our equation changes.</p>
+
+          <div class="journal-step" class:active={!exchanged}>
+            <span class="step-number">1</span>
+            <div>
+              <strong>Break apart</strong>
+              <p>
+                {firstNumber - startOnes} + {startOnes} − {subtractTens * 10} − {subtractOnes}
+              </p>
+            </div>
+          </div>
+
+          {#if exchanged}
+            <div class="journal-step active">
+              <span class="step-number">2</span>
+              <div>
+                <strong>Exchange</strong>
+                <p>
+                  {(startTens - 1) * 10} + 10 + {startOnes} − {subtractTens *
+                    10} −
+                  {subtractOnes}
+                  =
+                </p>
+                <small>One ten became ten ones.</small>
+                <p>
+                  {(startTens - 1) * 10} - {subtractTens * 10} + {startOnes +
+                    10} -
+                  {subtractOnes}
+                </p>
+                <small>Rearranged</small>
+              </div>
+            </div>
+          {:else}
+            <div class="journal-step pending">
+              <span class="step-number">2</span>
+              <div>
+                <strong>Regroup</strong>
+                <p>Trade one ten for ten ones.</p>
+              </div>
+            </div>
+          {/if}
+
+          {#if onesSubtracted}
+            <div class="journal-step active">
+              <span class="step-number">3</span>
+              <div>
+                <strong>Subtract ones</strong>
+                <p>
+                  {(startTens - (exchanged ? 1 : 0)) * 10}
+                  − {subtractTens * 10}
+                  + {startOnes + (exchanged ? 10 : 0) - subtractOnes}
+                </p>
+                <small>
+                  {startOnes + (requiresRegrouping ? 10 : 0)} − {subtractOnes} =
+                  {ones}
+                </small>
+              </div>
+            </div>
+          {:else}
+            <div class="journal-step pending">
+              <span class="step-number">3</span>
+              <div>
+                <strong>Subtract ones</strong>
+                <p>Take away {subtractOnes} ones.</p>
+              </div>
+            </div>
+          {/if}
+
+          {#if tensSubtracted}
+            <div class="journal-step active">
+              <span class="step-number">4</span>
+              <div>
+                <strong>Subtract tens</strong>
+                <p>{currentNumber}</p>
+                <small>{tens} tens + {ones} ones</small>
+              </div>
+            </div>
+          {:else}
+            <div class="journal-step pending">
+              <span class="step-number">4</span>
+              <div>
+                <strong>Subtract tens</strong>
+                <p>Take away {subtractTens} tens.</p>
+              </div>
+            </div>
+          {/if}
+
+          {#if complete}
+            <div class="journal-answer">
+              <span>Your answer</span>
+              <strong>{currentNumber}</strong>
+            </div>
+          {/if}
+        {/if}
+      </aside>
+
+      <!--HINTS and HELP -->
+      <div class="help-actions">
+        <button class="secondary" onclick={() => (showHint = !showHint)}>
+          {showHint ? "Hide hint" : "Show hint"}
+        </button>
+
+        <button
+          class="secondary"
+          onclick={() => (showWorkedExample = !showWorkedExample)}
+        >
+          {showWorkedExample ? "Hide example" : "Worked example"}
+        </button>
+
+        <button class="secondary" onclick={reset}> Start again </button>
+      </div>
+    </div>
+
+    {#if showHint}
+      <aside class="help-panel">
+        <h3>Hint</h3>
+
+        {#if canExchange}
+          You need {subtractOnes} ones, but only have {ones}. Select a blue ten
+          and exchange it for ten ones.
+        {:else if !onesSubtracted}
+          Take away {subtractOnes} ones from {ones} ones.
+        {:else if !tensSubtracted}
+          Take away {subtractTens} tens from {tens} tens.
+        {:else}
+          You did it! {currentNumber} is your answer.
+        {/if}
+      </aside>
     {/if}
 
-    <button class="secondary" onclick={() => (showHint = !showHint)}>
-      {showHint ? "Hide hint" : "Show hint"}
-    </button>
-
-    <button
-      class="secondary"
-      onclick={() => (showWorkedExample = !showWorkedExample)}
-    >
-      {showWorkedExample ? "Hide worked example" : "Show worked example"}
-    </button>
-
-    <button class="secondary" onclick={reset}> Start again </button>
+    {#if showWorkedExample}
+      <aside class="help-panel">
+        <h3>Worked example: {firstNumber} − {secondNumber}</h3>
+        <ol>
+          <li>Start with {startTens} tens and {startOnes} ones.</li>
+          {#if requiresRegrouping}
+            <li>Exchange one ten for ten ones.</li>
+          {:else}
+            <li>No exchange is needed.</li>
+          {/if}
+          <li>Subtract {subtractOnes} ones.</li>
+          <li>Subtract {subtractTens} tens.</li>
+          <li>Answer: {firstNumber - secondNumber}.</li>
+        </ol>
+      </aside>
+    {/if}
   </div>
-
-  {#if showHint}
-    <aside class="hint">
-      <h2>Hint</h2>
-      {#if !onesSubtracted && requiresRegrouping && !exchanged}
-        Can you take {subtractOnes} ones away from {ones} ones? Try exchanging one
-        ten for ten ones.
-      {:else if !onesSubtracted}
-        You have {ones} ones. What is {ones} − {subtractOnes}?
-      {:else if !tensSubtracted}
-        You have {tens} tens. What is {tens} − {subtractTens}?
-      {:else}
-        You did it! {currentNumber} is your answer.
-      {/if}
-    </aside>
-  {/if}
-
-  {#if showWorkedExample}
-    <aside class="worked-example">
-      <h2>Worked example: {firstNumber} − {secondNumber}</h2>
-      <ol>
-        <li>Start with {startTens} tens and {startOnes} ones.</li>
-        {#if requiresRegrouping}
-          <li>
-            Exchange one ten: {startTens - 1} tens and {startOnes + 10} ones.
-          </li>
-        {:else}
-          <li>No exchange needed! There are enough ones to subtract.</li>
-        {/if}
-        <li>
-          Subtract {subtractOnes} ones.
-        </li>
-        <li>
-          Subtract {subtractTens} tens.
-        </li>
-        <li>Answer: {firstNumber - secondNumber}.</li>
-      </ol>
-      <p>
-        We haven't changed the total value. We have just represented the number
-        in a different way!
-      </p>
-    </aside>
-  {/if}
 </section>
 
 <style>
   .workshop {
-    max-width: 700px;
+    max-width: 1050px;
     margin: 0 auto;
-    padding: 1.5rem;
-    font-family: sans-serif;
+    padding: 1rem;
     color: #333;
+    font-family: sans-serif;
   }
 
-  header,
-  .problem,
-  .total,
-  .feedback {
+  header {
     text-align: center;
+    margin-bottom: 1.25rem;
   }
 
-  .problem {
-    font-size: 2.5rem;
-    font-weight: bold;
-    margin: 1.5rem;
+  header h1 {
+    margin-bottom: 0.4rem;
+  }
+
+  .workshop-layout {
+    display: block;
+  }
+
+  .block-workshop {
+    min-width: 0;
+  }
+
+  .problem-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.75rem;
+  }
+
+  .problem-heading strong {
+    color: #2563eb;
   }
 
   .number-display {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 1rem;
+    gap: 0.75rem;
   }
 
   .place-value {
     border: 2px solid #ddd;
     border-radius: 12px;
-    padding: 1rem;
+    padding: 0.75rem;
     min-width: 0;
-  }
-
-  .place-value h2 {
     text-align: center;
   }
 
-  .rods,
-  .ones {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    align-content: flex-start;
-    gap: 0.5rem;
-    min-height: 120px;
-    padding: 0.5rem;
+  .place-value h2 {
+    margin-top: 0;
   }
 
   .rod {
     display: flex;
     flex-direction: column;
     gap: 2px;
-    width: 25px;
-    padding: 2px;
-    background: #2563eb;
+    width: 23px;
+    padding: 3px;
+    border: 2px solid #1d4ed8;
     border-radius: 4px;
+    background: #2563eb;
+    cursor: pointer;
+    transition:
+      background 150ms,
+      transform 150ms;
   }
 
   .rod-segment {
-    height: 9px;
+    height: 7px;
     background: #bfdbfe;
     border-radius: 2px;
   }
 
+  .rod:hover:not(:disabled) {
+    transform: translateY(-3px);
+  }
+
+  .rod.selected {
+    background: #d97706;
+    border-color: #92400e;
+    outline: 3px solid #fbbf24;
+  }
+
+  .rod.selected .rod-segment {
+    background: #fef3c7;
+  }
+
+  .rod:disabled {
+    opacity: 1;
+  }
+
   .cube {
-    width: 20px;
-    height: 20px;
+    display: inline-block;
+    width: 19px;
+    height: 19px;
     background: #eab308;
     border: 1px solid #a16207;
     border-radius: 3px;
   }
 
-  .place-value strong {
-    display: block;
+  .column-instruction {
+    font-size: 0.8rem;
+    color: #64748b;
+    min-height: 1.8rem;
+  }
+
+  .warning {
+    color: #b45309;
+  }
+
+  .target-area {
+    background: #fff7ed;
+    border: 1px solid #fed7aa;
+  }
+
+  .math-journal {
+    border: 2px solid #ddd;
+    border-radius: 12px;
+    padding: 1rem;
+    background: #fafafa;
+    position: sticky;
+    top: 1rem;
+  }
+
+  .journal-subtitle {
+    font-size: 0.85rem;
+    color: #64748b;
+    margin-top: 0;
+  }
+
+  .journal-step {
+    display: flex;
+    gap: 0.6rem;
+    padding: 0.75rem 0;
+    border-bottom: 1px solid #ddd;
+    transition: background 200ms;
+  }
+
+  .journal-step.active {
+    background: #eff6ff;
+    border-radius: 8px;
+    padding: 0.75rem;
+    margin: 0.25rem 0;
+  }
+
+  .journal-step.pending {
+    opacity: 0.55;
+  }
+
+  .step-number {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 25px;
+    height: 25px;
+    border-radius: 50%;
+    background: #64748b;
+    color: white;
+    font-weight: bold;
+  }
+
+  .journal-step.active .step-number {
+    background: #2563eb;
+  }
+
+  .journal-step p {
+    margin: 0.4rem 0;
+    font-size: 0.95rem;
+    overflow-wrap: anywhere;
+  }
+
+  .journal-step small {
+    color: #64748b;
+  }
+
+  .journal-answer {
+    margin-top: 1rem;
+    padding: 1rem;
+    background: #dcfce7;
+    border-radius: 10px;
     text-align: center;
   }
 
-  .empty {
-    color: #777;
-    font-size: 0.85rem;
+  .journal-answer span {
+    display: block;
+    color: #166534;
   }
 
-  .total,
-  .feedback {
-    margin: 1rem 0;
-    font-size: 1.1rem;
+  .journal-answer strong {
+    display: block;
+    font-size: 2rem;
+    color: #15803d;
   }
 
   .feedback {
-    padding: 1rem;
     background: #eff6ff;
-    border-radius: 8px;
+    border-radius: 10px;
+    padding: 0.9rem;
+    margin-top: 1rem;
+    text-align: center;
   }
 
-  .actions {
+  .help-actions {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
-    gap: 0.75rem;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
   }
 
   button {
     border: 0;
     border-radius: 8px;
-    padding: 0.8rem 1rem;
+    padding: 0.7rem 0.9rem;
     background: #2563eb;
     color: white;
-    font-size: 1rem;
+    font-size: 0.95rem;
     cursor: pointer;
   }
 
-  button:hover {
+  button:hover:not(:disabled) {
     background: #1d4ed8;
+  }
+
+  button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
   }
 
   button:focus-visible {
@@ -335,27 +801,528 @@
     outline-offset: 3px;
   }
 
-  button.secondary {
+  .secondary {
     background: #64748b;
   }
 
-  aside,
-  .success {
-    margin-top: 1rem;
-    padding: 1rem;
-    border-radius: 8px;
-    background: #fef3c7;
+  .secondary:hover:not(:disabled) {
+    background: #475569;
   }
 
-  .success {
-    width: 100%;
+  .empty {
+    color: #777;
+    font-size: 0.8rem;
+  }
+
+  .help-panel {
+    background: #fef3c7;
+    border-radius: 10px;
+    padding: 1rem;
+    margin-top: 0.75rem;
+  }
+
+  @media (max-width: 700px) {
+    .workshop-layout {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .help-actions {
+      grid-column: 1;
+    }
+
+    .math-journal {
+      position: static;
+    }
+  }
+  @media (max-width: 400px) {
+    .workshop {
+      padding: 0.5rem;
+    }
+
+    .number-display {
+      gap: 0.4rem;
+    }
+
+    .place-value {
+      padding: 0.5rem;
+    }
+
+    .rod {
+      width: 19px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .rod {
+      transition: none;
+    }
+  }
+
+  .target-area {
+    background: #fff7f7;
+    border: 2px solid #e5b4b4;
+    border-radius: 12px;
+    padding: 0.75rem;
+  }
+
+  .target-column {
     text-align: center;
+  }
+
+  .target-column h4 {
+    margin-bottom: 0.5rem;
+  }
+
+  .target-column .rod {
+    background: #c96c6c;
+    border-color: #a84444;
+  }
+
+  .target-column .rod .rod-segment {
+    background: #f6caca;
+  }
+
+  .target-column .cube {
+    background: #c96c6c;
+    border-color: #a84444;
+  }
+
+  .target-column .completed {
+    background: #2563eb;
+    border-color: #1d4ed8;
+  }
+
+  .target-column .completed .rod-segment {
+    background: #bfdbfe;
+  }
+
+  .target-column .cube.completed {
+    background: #eab308;
+    border: 1px solid #a16207;
+  }
+
+  .blocks {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: flex-start;
+    gap: 5px;
+  }
+
+  .rod {
+    display: flex;
+    flex-direction: column;
+    flex: 0 0 23px;
+    width: 23px;
+    box-sizing: border-box;
+  }
+
+  .target-columns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+    align-items: stretch;
+  }
+
+  .target-column {
+    min-width: 0;
+    padding: 0.5rem;
+    border: 1px solid #e5b4b4;
+    border-radius: 8px;
+    background: #fffafa;
+    text-align: center;
+  }
+
+  .target-column .blocks {
+    min-height: 85px;
+    align-content: flex-start;
+  }
+
+  .target-column h4 {
+    margin-top: 0;
+  }
+
+  .help-actions {
+    grid-column: 1 / -1;
+  }
+
+  .block-workshop {
+    min-width: 0;
+  }
+
+  .math-journal {
+    min-width: 0;
+    align-self: start;
+  }
+
+  .target-area {
+    margin-top: 1rem;
+  }
+
+  .working-area {
+    margin-bottom: 0.75rem;
+  }
+
+  /* Keep working trays the same size */
+  .place-value {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 290px;
+    box-sizing: border-box;
+  }
+
+  /* Keep block display areas consistent */
+  .place-value .blocks {
+    width: 100%;
+    min-height: 100px;
+    align-content: flex-start;
+  }
+
+  /* Reserve space for instructions */
+  .column-instruction {
+    min-height: 2.5rem;
+    margin: 0.5rem 0;
+  }
+
+  /* Keep the tray counts in a consistent position */
+  .place-value > strong {
+    margin-top: 0.5rem;
+  }
+
+  /* Outer working area */
+  .working-area {
+    background: #f8fafc;
+    border: 2px solid #cbd5e1;
+    border-radius: 12px;
+    padding: 0.75rem;
+    margin-bottom: 1rem;
+  }
+
+  /* Keep two place-value trays side by side */
+  .number-display {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+
+  /* Tens tray: blue */
+  .place-value:first-child {
+    background: #eff6ff;
+    border-color: #93c5fd;
+  }
+
+  .place-value:first-child h2 {
+    color: #1d4ed8;
+  }
+
+  /* Ones tray: yellow */
+  .place-value:last-child {
+    background: #fefce8;
+    border-color: #fde047;
+  }
+
+  .place-value:last-child h2 {
+    color: #a16207;
+  }
+  /* Draw attention to rods that can be exchanged */
+  .rod.exchange-ready:not(.selected):not(:has(~ .selected)) {
+    animation: exchange-pulse 1.6s ease-in-out infinite;
+    cursor: pointer;
+  }
+
+  @keyframes exchange-pulse {
+    0%,
+    100% {
+      box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.15);
+    }
+
+    50% {
+      box-shadow: 0 0 0 5px rgba(37, 99, 235, 0.3);
+    }
+  }
+
+  /* Strong highlight for the selected rod */
+  .rod.exchange-ready.selected {
+    background: #d97706;
+    border-color: #92400e;
+    outline: 3px solid #fbbf24;
+    transform: translateY(-4px);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .rod.exchange-ready {
+      animation: none;
+    }
+  }
+
+  .math-journal {
+    min-width: 0;
+  }
+
+  .math-journal.collapsed {
+    padding: 0.5rem;
+  }
+
+  .journal-toggle {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    background: #e2e8f0;
+    color: #334155;
+    font-weight: bold;
+    text-align: left;
+  }
+
+  .journal-toggle:hover {
+    background: #cbd5e1;
+  }
+
+  /* Two stacked rows */
+  .workshop-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .workshop-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 190px;
+    gap: 0.75rem;
+    align-items: stretch;
+  }
+
+  /* Working trays */
+  .working-area {
+    min-width: 0;
+    margin: 0;
+  }
+
+  .number-display {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .place-value {
+    min-height: 235px;
+  }
+
+  /* Right-hand action panels */
+  .action-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    padding: 0.75rem;
+    background: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+    min-width: 0;
+  }
+
+  .action-panel h3 {
+    margin: 0.25rem 0;
+    font-size: 1rem;
+  }
+
+  .value-card {
+    background: white;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 0.75rem;
+    text-align: center;
+  }
+
+  .value-card span {
+    display: block;
+    color: #64748b;
+    font-size: 0.85rem;
+  }
+
+  .value-card strong {
+    display: block;
+    font-size: 1.8rem;
+  }
+
+  /* Persistent buttons */
+  .action-panel .action-button {
+    width: 100%;
+    min-height: 52px;
+    margin: 0;
+    line-height: 1.25;
+  }
+
+  .action-panel .action-button:disabled {
+    background: #cbd5e1;
+    color: #64748b;
+    opacity: 1;
+  }
+
+  .action-panel .action-button.action-ready {
+    background: #2563eb;
+    color: white;
+  }
+
+  .action-panel .action-button.action-ready:hover {
+    background: #1d4ed8;
+  }
+
+  /* Target trays */
+  .target-area {
+    min-width: 0;
+    margin: 0;
+  }
+
+  /* Narrow screens */
+  @media (max-width: 650px) {
+    .workshop-row {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .action-panel {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .action-panel h3 {
+      grid-column: 1 / -1;
+    }
+
+    .value-card {
+      grid-column: 1 / -1;
+    }
+  }
+
+  /* Compact workshop for shorter browser windows */
+  @media (max-height: 750px) {
+    .workshop {
+      padding: 0.5rem;
+    }
+
+    header {
+      margin-bottom: 0.5rem;
+    }
+
+    header h1 {
+      font-size: clamp(1.5rem, 4vh, 2.2rem);
+      margin: 0;
+    }
+
+    .feedback {
+      padding: 0.5rem;
+      margin-top: 0.5rem;
+    }
+
+    .workshop-rows {
+      gap: 0.5rem;
+    }
+
+    .workshop-row {
+      gap: 0.5rem;
+    }
+
+    .working-area,
+    .target-area {
+      padding: 0.5rem;
+    }
+
+    .place-value {
+      min-height: 170px;
+      padding: 0.5rem;
+    }
+
+    .place-value .blocks {
+      min-height: 65px;
+      gap: 3px;
+    }
+
+    .target-column .blocks {
+      min-height: 55px;
+    }
+
+    .target-column {
+      padding: 0.35rem;
+    }
+
+    .action-panel {
+      padding: 0.5rem;
+      gap: 0.4rem;
+    }
+
+    .value-card {
+      padding: 0.4rem;
+    }
+
+    .value-card strong {
+      font-size: 1.4rem;
+    }
+
+    .action-panel .action-button {
+      min-height: 42px;
+      padding: 0.4rem;
+      font-size: 0.85rem;
+    }
+
+    .help-actions {
+      margin-top: 0.4rem;
+    }
+
+    .help-actions button {
+      padding: 0.5rem 0.7rem;
+    }
+  }
+
+  .completion-actions {
+    display: flex;
+    justify-content: center;
+    gap: 0.75rem;
+    margin: 0.75rem 0;
+    padding: 0.75rem;
     background: #dcfce7;
+    border: 1px solid #86efac;
+    border-radius: 12px;
+  }
+
+  .completion-actions button {
+    min-width: 140px;
   }
 
   @media (max-width: 450px) {
-    .number-display {
-      grid-template-columns: 1fr;
+    .completion-actions {
+      flex-direction: column;
     }
+  }
+
+  .answer-entry {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .answer-entry label {
+    font-weight: 600;
+  }
+
+  .answer-entry input {
+    width: 85px;
+    min-height: 42px;
+    padding: 0.4rem;
+    border: 2px solid #93c5fd;
+    border-radius: 8px;
+    font-size: 1.2rem;
+    text-align: center;
+  }
+
+  .completion-actions {
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .completion-actions button {
+    flex: 1 1 160px;
+  }
+
+  .feedback {
+    min-height: 1.5rem;
   }
 </style>

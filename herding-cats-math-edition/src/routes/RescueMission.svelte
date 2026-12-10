@@ -6,11 +6,12 @@
   } from "../lib/game/game-state.svelte.js";
 
   import RegroupingWorkshop from "../lib/components/RegroupingWorkshop.svelte";
+  import ChunkingWorkshop from "../lib/components/ChunkingWorkshop.svelte";
   import { missions } from "../lib/game/missions.js";
 
   let game = $derived(getGameState());
   let answer = $state("");
-  let showWorkshop = $state(false);
+  let activeWorkshop = $state(null);
 
   let { onReturnHome } = $props();
 
@@ -19,13 +20,17 @@
 
   let closeButton = $state();
 
+  let regroupingButton = $state();
+  let chunkingButton = $state();
+  let lastWorkshopButton = $state();
+
   $effect(() => {
     game.currentProblem;
     answerInput?.focus();
   });
 
   $effect(() => {
-    if (showWorkshop) {
+    if (activeWorkshop) {
       closeButton?.focus();
     }
   });
@@ -45,17 +50,20 @@
     completeProblem();
   }
 
-  function openWorkshop() {
-    showWorkshop = true;
+  function openWorkshop(workshop) {
+    lastWorkshopButton =
+      workshop === "regrouping" ? regroupingButton : chunkingButton;
+
+    activeWorkshop = workshop;
   }
 
   function closeWorkshop() {
-    showWorkshop = false;
-    workshopButton?.focus();
+    activeWorkshop = null;
+    lastWorkshopButton?.focus();
   }
 
   function handleKey(event) {
-    if (event.key === "Escape" && showWorkshop) {
+    if (event.key === "Escape" && activeWorkshop) {
       closeWorkshop();
     }
   }
@@ -64,6 +72,8 @@
 <svelte:head>
   <title>Rescue Mission</title>
 </svelte:head>
+
+<svelte:window onkeydown={handleKey} />
 
 <section
   class="mission-scene"
@@ -136,14 +146,25 @@
           </button>
         {/if}
 
-        <button
-          class="workshop-button"
-          bind:this={workshopButton}
-          onclick={openWorkshop}
-        >
-          <span aria-hidden="true">🧮</span>Open Regrouping Workshop
-        </button>
+        <div class="workshop-buttons">
+          <button
+            class="workshop-button"
+            bind:this={regroupingButton}
+            onclick={() => openWorkshop("regrouping")}
+          >
+            <span aria-hidden="true">🧮</span>
+            Regrouping Workshop
+          </button>
 
+          <button
+            class="workshop-button chunking-button"
+            bind:this={chunkingButton}
+            onclick={() => openWorkshop("chunking")}
+          >
+            <span aria-hidden="true">➖</span>
+            Chunking Workshop
+          </button>
+        </div>
         <p>
           Use your math skills to navigate through challenges and rescue the
           kitten.
@@ -155,7 +176,7 @@
   </div>
 </section>
 
-{#if showWorkshop}
+{#if activeWorkshop}
   <div
     class="workshop-backdrop"
     role="presentation"
@@ -180,10 +201,19 @@
       >
         X
       </button>
-      <RegroupingWorkshop
-        firstNumber={game.currentProblem.firstNumber}
-        secondNumber={game.currentProblem.secondNumber}
-      />
+
+      {#if activeWorkshop === "regrouping"}
+        <RegroupingWorkshop
+          firstNumber={game.currentProblem.firstNumber}
+          secondNumber={game.currentProblem.secondNumber}
+          onReturnToProblem={closeWorkshop}
+        />
+      {:else if activeWorkshop === "chunking"}
+        <ChunkingWorkshop
+          firstNumber={game.currentProblem.firstNumber}
+          secondNumber={game.currentProblem.secondNumber}
+        />
+      {/if}
     </div>
   </div>
 {/if}
@@ -238,24 +268,6 @@
     box-sizing: border-box;
   }
 
-  .workshop-button {
-    display: block;
-    width: 100%;
-    margin-top: 20px;
-    padding: 14px;
-    border: 2px solid #a17b48;
-    border-radius: 12px;
-    background: #f4e4bd;
-    color: #55452f;
-    font-size: 1.1rem;
-    font-weight: bold;
-    cursor: pointer;
-  }
-
-  .workshop-button:hover {
-    background: #ead29c;
-  }
-
   .workshop-backdrop {
     position: fixed;
     inset: 0;
@@ -301,6 +313,46 @@
 
     .workshop-window {
       max-height: 95vh;
+    }
+  }
+
+  .workshop-buttons {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 20px;
+  }
+
+  .workshop-button {
+    display: block;
+    width: 100%;
+    margin-top: 0;
+    padding: 14px;
+    border: 2px solid #a17b48;
+    border-radius: 12px;
+    background: #f4e4bd;
+    color: #55452f;
+    font-size: 1rem;
+    font-weight: bold;
+    cursor: pointer;
+  }
+
+  .workshop-button:hover {
+    background: #ead29c;
+  }
+
+  .chunking-button {
+    background: #e2ebd5;
+    border-color: #819568;
+  }
+
+  .chunking-button:hover {
+    background: #d1dfbd;
+  }
+
+  @media (max-width: 600px) {
+    .workshop-buttons {
+      grid-template-columns: 1fr;
     }
   }
 </style>
