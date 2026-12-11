@@ -237,7 +237,7 @@
                       aria-label={`Select ten rod ${i + 1} for exchange`}
                       aria-pressed={selectedRodId === rod.id}
                       in:fly={{ y: -10, duration: 250 }}
-                      out:scale={{ duration: 180 }}
+                      out:fly={{ y: -30, duration: 300 }}
                     >
                       {#each Array(10) as _}
                         <span class="rod-segment"></span>
@@ -264,15 +264,18 @@
                 <h2>Ones</h2>
 
                 <div class="blocks">
-                  {#each onesBlocks as cube (cube.id)}
+                  {#each onesBlocks as cube, i (cube.id)}
                     <span
                       class="cube"
-                      in:scale={{ duration: 220, start: 0.5 }}
+                      in:fly={{
+                        y: -15,
+                        duration: 250,
+                        delay: Math.max(0, i - startOnes) * 45,
+                      }}
                       out:scale={{ duration: 180 }}
                       aria-label="One remaining"
                     ></span>
                   {/each}
-
                   {#if ones === 0}
                     <span class="empty">No ones remaining</span>
                   {/if}
@@ -419,7 +422,7 @@
           </div>
 
           {#if exchanged}
-            <div class="journal-step active">
+            <div class="journal-step active" in:fly={{ y: 12, duration: 300 }}>
               <span class="step-number">2</span>
               <div>
                 <strong>Exchange</strong>
@@ -449,7 +452,7 @@
           {/if}
 
           {#if onesSubtracted}
-            <div class="journal-step active">
+            <div class="journal-step active" in:fly={{ y: 12, duration: 300 }}>
               <span class="step-number">3</span>
               <div>
                 <strong>Subtract ones</strong>
@@ -475,7 +478,7 @@
           {/if}
 
           {#if tensSubtracted}
-            <div class="journal-step active">
+            <div class="journal-step active" in:fly={{ y: 12, duration: 300 }}>
               <span class="step-number">4</span>
               <div>
                 <strong>Subtract tens</strong>
@@ -1266,27 +1269,6 @@
     }
   }
 
-  .completion-actions {
-    display: flex;
-    justify-content: center;
-    gap: 0.75rem;
-    margin: 0.75rem 0;
-    padding: 0.75rem;
-    background: #dcfce7;
-    border: 1px solid #86efac;
-    border-radius: 12px;
-  }
-
-  .completion-actions button {
-    min-width: 140px;
-  }
-
-  @media (max-width: 450px) {
-    .completion-actions {
-      flex-direction: column;
-    }
-  }
-
   .answer-entry {
     display: flex;
     align-items: center;
@@ -1324,5 +1306,26 @@
     align-items: center;
     gap: 0.5rem;
     margin-left: auto;
+  }
+
+  /* Animate blocks as they enter the subtraction targets */
+  .target-column .completed {
+    animation: target-fill 300ms ease-out;
+  }
+
+  @keyframes target-fill {
+    0% {
+      transform: scale(0.65);
+      opacity: 0.5;
+    }
+
+    70% {
+      transform: scale(1.12);
+    }
+
+    100% {
+      transform: scale(1);
+      opacity: 1;
+    }
   }
 </style>

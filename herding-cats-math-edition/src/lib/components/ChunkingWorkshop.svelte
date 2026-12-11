@@ -1,4 +1,6 @@
 <script>
+  import { fly, scale } from "svelte/transition";
+
   let { firstNumber, secondNumber, onReturnToProblem } = $props();
 
   // Chunking state
@@ -45,10 +47,9 @@
   );
 
   let isGoodChunkToSubtract = $derived(
-    (selectedChunk !== null &&
-      selectedChunk.value <= remaining &&
-      selectedChunk.value < 10) ||
-      selectedChunk.value % 10 === 0,
+    selectedChunk !== null &&
+      ((selectedChunk.value <= remaining && selectedChunk.value < 10) ||
+        selectedChunk.value % 10 === 0),
   );
 
   // Initialize or reset the workshop
@@ -252,6 +253,8 @@
                     onclick={() => selectChunk(chunk.id)}
                     aria-pressed={selectedChunkId === chunk.id}
                     aria-label={`Select chunk ${chunk.value}`}
+                    in:scale={{ duration: 250, start: 0.7 }}
+                    out:fly={{ y: -20, duration: 250 }}
                   >
                     {chunk.value}
                   </button>
@@ -260,11 +263,21 @@
                 {/each}
 
                 {#if selectedChunk && previewValid}
-                  <button class="chunk preview-chunk" disabled>
+                  <button
+                    class="chunk preview-chunk"
+                    disabled
+                    in:fly={{ y: 12, duration: 200 }}
+                  >
                     {previewAmount}
                   </button>
+
                   <span class="preview-plus">+</span>
-                  <button class="chunk preview-chunk" disabled>
+
+                  <button
+                    class="chunk preview-chunk"
+                    disabled
+                    in:fly={{ y: 12, duration: 200, delay: 80 }}
+                  >
                     {previewRemainder}
                   </button>
                 {/if}
@@ -286,7 +299,15 @@
           <aside class="action-panel">
             <div class="value-card">
               <span>Remaining</span>
-              <strong>{remaining}</strong>
+
+              {#key remaining}
+                <strong
+                  class="animated-value"
+                  in:scale={{ duration: 250, start: 0.7 }}
+                >
+                  {remaining}
+                </strong>
+              {/key}
             </div>
 
             <h3>Chunk actions</h3>
@@ -346,7 +367,10 @@
                 </span>
               {:else}
                 {#each history as step, index (step.id)}
-                  <div class="calculation-step">
+                  <div
+                    class="calculation-step"
+                    in:fly={{ y: 15, duration: 300 }}
+                  >
                     <span>
                       {step.startingValue} − {step.amount}
 
@@ -403,7 +427,10 @@
 
             {#if history.length > 0}
               {#each history as step, index (step.id)}
-                <div class="journal-step active">
+                <div
+                  class="journal-step active"
+                  in:fly={{ y: 15, duration: 300 }}
+                >
                   <span class="step-number">{index + 2}</span>
                   <div>
                     <strong>Subtract {step.amount}</strong>
@@ -989,5 +1016,43 @@
 
   .discouraged-chunk:hover:not(:disabled) {
     background: #c4c7ce;
+  }
+
+  /* Smooth chunk selection */
+  .chunk {
+    transition:
+      transform 180ms ease,
+      background 180ms ease,
+      box-shadow 180ms ease;
+  }
+
+  .chunk.selected {
+    transform: translateY(-4px) scale(1.04);
+    box-shadow: 0 4px 10px rgb(37 99 235 / 20%);
+  }
+
+  /* Highlight changing values */
+  .animated-value {
+    display: block;
+    color: #2563eb;
+  }
+
+  /* Give newly added calculation steps a little emphasis */
+  .calculation-step {
+    transition:
+      background 200ms ease,
+      transform 200ms ease;
+  }
+
+  .calculation-step:hover {
+    background: #eff6ff;
+  }
+
+  /* Reduced motion */
+  @media (prefers-reduced-motion: reduce) {
+    .chunk,
+    .calculation-step {
+      transition: none;
+    }
   }
 </style>

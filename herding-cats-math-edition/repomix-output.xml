@@ -45,11 +45,15 @@ public/
   icons.svg
 src/
   assets/
+    cat-portraits-names.png
     cat-portraits.png
     hcme-background-garden.jpg
     hcme-background-market.jpg
     hcme-background-park.jpg
+    hcme-background-woods original.jpg
     hcme-background-woods.jpg
+    hcme-background-woods.xcf
+    hcme-background-woods4.jpg
     hcme-background.png
     hero.png
     svelte.svg
@@ -61,7 +65,9 @@ src/
       inventory.js
     components/
       CatPortrait.svelte
+      ChunkingWorkshop.svelte
       MissionCard.svelte
+      RegroupingWorkshop.svelte
     game/
       game-state.svelte.js
       missions.js
@@ -74,7 +80,6 @@ src/
     storage/
       save-manager.js
     Counter.svelte
-    RegroupingWorkshop.svelte
   routes/
     Home.svelte
     MissionSelect.svelte
@@ -140,6 +145,17 @@ This section contains the contents of the repository's files.
 </file>
 
 <file path="src/lib/collection/cats.js">
+//cats.js
+
+/**
+ * @typedef {Object} Cat
+ * @property {number} id
+ * @property {string} name
+ * @property {"large" | "medium" | "small"} size
+ * @property {string} description
+ */
+
+/** @type {Cat[]} */
 export const cats = [
   { id: 1, name: "Jumpy", size: "large", description: "Orange and white" },
   { id: 2, name: "Rubber", size: "large", description: "White and orange" },
@@ -183,6 +199,15 @@ import park from "../../assets/hcme-background-park.jpg";
 import market from "../../assets/hcme-background-market.jpg";
 import woods from "../../assets/hcme-background-woods.jpg";
 
+/**
+ * @typedef {Object} Habitat
+ * @property {number} id
+ * @property {string} name
+ * @property {string} description
+ * @property {string} image
+ */
+
+/** @type {Habitat[]} */
 export const habitats = [
   {
     id: 1,
@@ -219,7 +244,7 @@ export const habitats = [
 <script>
   import portraits from "../../assets/cat-portraits.png";
 
-  let { cat } = $props();
+  let { cat, completion = false } = $props();
 
   const positions = {
     1: "0% 0%",
@@ -234,12 +259,13 @@ export const habitats = [
 </script>
 
 <div
+  class:completion-portrait={completion}
   class="portrait"
   role="img"
   aria-label={cat.name}
   style="
-  background-image: url('{portraits}');
-  background-position: {positions[cat.id] ?? '0% 0%'};
+    background-image: url('{portraits}');
+    background-position: {positions[cat.id] ?? '0% 0%'};
   "
 ></div>
 
@@ -251,13 +277,1015 @@ export const habitats = [
     min-height: 120px;
     aspect-ratio: 3 / 4;
 
-    background-color: hotpink;
     background-image: url("/cat-portraits.png");
     background-size: 400% 200%;
     background-repeat: no-repeat;
 
-    border: 3px solid red;
+    border: 3px solid #d6c8a9;
     border-radius: 12px;
+  }
+
+  .completion-portrait {
+    max-width: 220px;
+    margin: 20px auto;
+    border-width: 4px;
+    border-radius: 18px;
+  }
+</style>
+</file>
+
+<file path="src/lib/components/ChunkingWorkshop.svelte">
+<script>
+  let { firstNumber, secondNumber, onReturnToProblem } = $props();
+
+  // Chunking state
+  let nextChunkId = 0;
+  let chunks = $state([]);
+  let remaining = $state(0);
+  let history = $state([]);
+  let selectedChunkId = $state(null);
+  let splitAmount = $state("");
+
+  // Help and feedback
+  let feedback = $state("Choose a chunk to get started.");
+  let showHint = $state(false);
+  let showWorkedExample = $state(false);
+  let showMathJournal = $state(false);
+
+  // Answer entry
+  let answer = $state("");
+
+  // Derived values
+  let selectedChunk = $derived(
+    chunks.find((chunk) => chunk.id === selectedChunkId) ?? null,
+  );
+
+  let isComplete = $derived(chunks.length === 0);
+
+  let expectedAnswer = $derived(firstNumber - secondNumber);
+
+  let totalSubtracted = $derived(
+    history.reduce((total, step) => total + step.amount, 0),
+  );
+
+  let previewAmount = $derived(Number(splitAmount));
+
+  let previewValid = $derived(
+    selectedChunk &&
+      Number.isInteger(previewAmount) &&
+      previewAmount > 0 &&
+      previewAmount < selectedChunk.value,
+  );
+
+  let previewRemainder = $derived(
+    previewValid ? selectedChunk.value - previewAmount : 0,
+  );
+
+  let isGoodChunkToSubtract = $derived(
+    (selectedChunk !== null &&
+      selectedChunk.value <= remaining &&
+      selectedChunk.value < 10) ||
+      selectedChunk.value % 10 === 0,
+  );
+
+  // Initialize or reset the workshop
+  function resetWorkshop(start, subtract) {
+    nextChunkId = 0;
+
+    remaining = start;
+    history = [];
+    selectedChunkId = null;
+    splitAmount = "";
+
+    chunks = subtract > 0 ? [{ id: nextChunkId++, value: subtract }] : [];
+
+    answer = "";
+    feedback = "Choose a chunk to get started.";
+
+    showHint = false;
+    showWorkedExample = false;
+    showMathJournal = false;
+  }
+
+  // Reset when a different problem is loaded
+  $effect(() => {
+    resetWorkshop(firstNumber, secondNumber);
+  });
+
+  // Select a chunk
+  function selectChunk(id) {
+    selectedChunkId = selectedChunkId === id ? null : id;
+
+    if (selectedChunkId === null) {
+      splitAmount = "";
+      feedback = "Choose a chunk to get started.";
+      return;
+    }
+
+    const chunk = chunks.find((item) => item.id === id);
+
+    const onesNeeded = remaining % 10;
+
+    splitAmount = onesNeeded > 0 ? String(onesNeeded) : "";
+
+    feedback = `You selected ${chunk.value}. How would you like to break it apart?`;
+  }
+
+  // Split a chunk into two smaller chunks
+  function splitChunk() {
+    if (!selectedChunk) return;
+
+    const amount = Number(splitAmount);
+
+    if (
+      !Number.isInteger(amount) ||
+      amount <= 0 ||
+      amount >= selectedChunk.value
+    ) {
+      feedback = "Choose an amount smaller than the selected chunk.";
+      return;
+    }
+
+    const remainderOfChunk = selectedChunk.value - amount;
+    const selectedId = selectedChunk.id;
+
+    chunks = chunks.flatMap((chunk) =>
+      chunk.id === selectedId
+        ? [
+            { id: nextChunkId++, value: amount },
+            { id: nextChunkId++, value: remainderOfChunk },
+          ]
+        : [chunk],
+    );
+
+    selectedChunkId = null;
+    splitAmount = "";
+
+    feedback = `${amount} and ${remainderOfChunk} are ready! Together they still equal ${amount + remainderOfChunk}.`;
+  }
+
+  // Split into tens and ones
+  function splitTensAndOnes() {
+    if (!selectedChunk) return;
+
+    const tens = Math.floor(selectedChunk.value / 10) * 10;
+    const ones = selectedChunk.value % 10;
+
+    if (tens === 0 || ones === 0) return;
+
+    splitAmount = String(tens);
+    splitChunk();
+  }
+
+  // Subtract a selected chunk
+  function subtractChunk() {
+    if (!selectedChunk) return;
+
+    const value = selectedChunk.value;
+
+    if (value > remaining) {
+      feedback = "That chunk is larger than the amount remaining.";
+      return;
+    }
+
+    const result = remaining - value;
+
+    history = [
+      ...history,
+      {
+        id: nextChunkId++,
+        amount: value,
+        startingValue: remaining,
+        result,
+      },
+    ];
+
+    remaining = result;
+    chunks = chunks.filter((chunk) => chunk.id !== selectedChunk.id);
+
+    selectedChunkId = null;
+    splitAmount = "";
+
+    feedback = `${value} subtracted! ${remaining} remains.`;
+  }
+
+  // Check the learner's answer
+  function checkAnswer() {
+    if (answer === "" || answer === null) {
+      feedback = "Enter your answer first.";
+      return;
+    }
+
+    if (Number(answer) === firstNumber - secondNumber) {
+      feedback = "That's right! You solved it!";
+    } else {
+      feedback = "Not quite. Check your calculations and try again.";
+    }
+  }
+  // Restart
+  function reset() {
+    resetWorkshop(firstNumber, secondNumber);
+  }
+</script>
+
+<section class="workshop">
+  <header>
+    <h1>Chunking Workshop</h1>
+  </header>
+
+  <!-- TOP: FEEDBACK -->
+  <div class="feedback" aria-live="polite">
+    {feedback}
+  </div>
+
+  <div class="workshop-layout">
+    <div class="block-workshop">
+      <!-- PROBLEM AND ANSWER -->
+      <div class="problem-heading">
+        <strong>{firstNumber} − {secondNumber} = ?</strong>
+
+        <div class="answer-entry">
+          <label for="chunking-answer">My answer:</label>
+          <input
+            id="chunking-answer"
+            type="number"
+            step="1"
+            bind:value={answer}
+            placeholder="?"
+            aria-label="Enter your answer"
+          />
+        </div>
+
+        <button
+          class="action-button"
+          onclick={checkAnswer}
+          disabled={answer === "" || answer === null}
+        >
+          Check answer
+        </button>
+
+        {#if isComplete}
+          <button class="action-button" onclick={onReturnToProblem}>
+            Return to problem
+          </button>
+
+          <button class="secondary" onclick={reset}> Start again </button>
+        {/if}
+      </div>
+
+      <!-- WORKSHOP ROWS -->
+      <div class="workshop-rows">
+        <!-- ROW 1: REMAINING NUMBER AND CHUNK ACTIONS -->
+        <div class="workshop-row">
+          <div class="working-area">
+            <div class="chunks-area">
+              <h2>Your subtraction chunks</h2>
+
+              <div class="chunks">
+                {#each chunks as chunk (chunk.id)}
+                  <button
+                    class="chunk"
+                    class:selected={selectedChunkId === chunk.id}
+                    onclick={() => selectChunk(chunk.id)}
+                    aria-pressed={selectedChunkId === chunk.id}
+                    aria-label={`Select chunk ${chunk.value}`}
+                  >
+                    {chunk.value}
+                  </button>
+                {:else}
+                  <span class="empty-message">All chunks subtracted!</span>
+                {/each}
+
+                {#if selectedChunk && previewValid}
+                  <button class="chunk preview-chunk" disabled>
+                    {previewAmount}
+                  </button>
+                  <span class="preview-plus">+</span>
+                  <button class="chunk preview-chunk" disabled>
+                    {previewRemainder}
+                  </button>
+                {/if}
+              </div>
+
+              <p class="chunk-instruction">
+                {#if isComplete}
+                  All your chunks have been subtracted!
+                {:else if selectedChunk}
+                  You selected {selectedChunk.value}.
+                {:else}
+                  Select a chunk to split it or subtract it.
+                {/if}
+              </p>
+            </div>
+          </div>
+
+          <!-- CHUNK ACTION PANEL -->
+          <aside class="action-panel">
+            <div class="value-card">
+              <span>Remaining</span>
+              <strong>{remaining}</strong>
+            </div>
+
+            <h3>Chunk actions</h3>
+
+            {#if selectedChunk}
+              <div class="selected-label">
+                Selected: <strong>{selectedChunk.value}</strong>
+              </div>
+
+              <button
+                class:good-chunk={isGoodChunkToSubtract}
+                class:discouraged-chunk={!isGoodChunkToSubtract}
+                onclick={subtractChunk}
+              >
+                Subtract chunk
+              </button>
+
+              {#if selectedChunk.value >= 10 && selectedChunk.value % 10 !== 0}
+                <button class="secondary" onclick={splitTensAndOnes}>
+                  Split into tens and ones
+                </button>
+              {/if}
+
+              {#if selectedChunk.value >= 2}
+                <div class="split-area">
+                  <label for="split-amount">Split into two chunks</label>
+
+                  <input
+                    id="split-amount"
+                    type="number"
+                    min="1"
+                    max={selectedChunk.value - 1}
+                    bind:value={splitAmount}
+                  />
+
+                  <button class="action-button" onclick={splitChunk}>
+                    Split
+                  </button>
+                </div>
+              {/if}
+            {:else}
+              <p class="empty-message">Select a chunk to get started.</p>
+            {/if}
+          </aside>
+        </div>
+        <!-- END ROW 1 -->
+
+        <!-- ROW 2: SUBTRACTION HISTORY -->
+        <div class="workshop-row">
+          <div class="calculation-area">
+            <h2>Subtraction steps</h2>
+
+            <div class="calculation-list">
+              {#if history.length === 0}
+                <span class="empty-message">
+                  Your subtraction steps will appear here.
+                </span>
+              {:else}
+                {#each history as step, index (step.id)}
+                  <div class="calculation-step">
+                    <span>
+                      {step.startingValue} − {step.amount}
+
+                      <strong>= {step.result}</strong>
+                    </span>
+                  </div>
+                {/each}
+              {/if}
+            </div>
+          </div>
+
+          <aside class="action-panel">
+            <div class="value-card">
+              <span>Total subtracted</span>
+              <strong>{totalSubtracted}</strong>
+            </div>
+
+            <div class="value-card">
+              <span>Left to subtract</span>
+              <strong>{remaining - expectedAnswer}</strong>
+            </div>
+          </aside>
+        </div>
+        <!-- END ROW 2 -->
+
+        <!-- MATH JOURNAL -->
+        <aside class="math-journal" class:collapsed={!showMathJournal}>
+          <button
+            class="journal-toggle"
+            onclick={() => (showMathJournal = !showMathJournal)}
+            aria-expanded={showMathJournal}
+          >
+            <span>Math Journal</span>
+            <span>{showMathJournal ? "▲" : "▼"}</span>
+          </button>
+
+          {#if showMathJournal}
+            <p>
+              Original equation: {firstNumber} − {secondNumber} = ?
+            </p>
+
+            <p class="journal-subtitle">
+              Watch how we break apart and subtract the chunks.
+            </p>
+
+            <div class="journal-step" class:active={history.length === 0}>
+              <span class="step-number">1</span>
+              <div>
+                <strong>Start with the number</strong>
+                <p>{firstNumber}</p>
+                <small>We need to subtract {secondNumber}.</small>
+              </div>
+            </div>
+
+            {#if history.length > 0}
+              {#each history as step, index (step.id)}
+                <div class="journal-step active">
+                  <span class="step-number">{index + 2}</span>
+                  <div>
+                    <strong>Subtract {step.amount}</strong>
+                    <p>
+                      {step.startingValue} − {step.amount} = {step.result}
+                    </p>
+                  </div>
+                </div>
+              {/each}
+            {:else}
+              <div class="journal-step pending">
+                <span class="step-number">2</span>
+                <div>
+                  <strong>Break apart</strong>
+                  <p>Split {secondNumber} into smaller chunks.</p>
+                </div>
+              </div>
+            {/if}
+
+            {#if isComplete}
+              <div class="journal-answer">
+                <span>Your answer</span>
+                <strong>{remaining}</strong>
+              </div>
+            {/if}
+          {/if}
+        </aside>
+
+        <!-- HELP ACTIONS -->
+        <div class="help-actions">
+          <button class="secondary" onclick={() => (showHint = !showHint)}>
+            {showHint ? "Hide hint" : "Show hint"}
+          </button>
+
+          <button
+            class="secondary"
+            onclick={() => (showWorkedExample = !showWorkedExample)}
+          >
+            {showWorkedExample ? "Hide example" : "Worked example"}
+          </button>
+
+          <button class="secondary" onclick={reset}>Start again</button>
+        </div>
+
+        {#if showHint}
+          <aside class="help-panel">
+            <h3>Hint</h3>
+
+            {#if isComplete}
+              You subtracted all the chunks! Your answer is {remaining}.
+            {:else if selectedChunk}
+              You can subtract {selectedChunk.value} now, or break it into smaller
+              chunks first.
+            {:else}
+              Think about breaking {secondNumber} into tens and ones, or other manageable
+              numbers. Select a chunk to get started.
+            {/if}
+          </aside>
+        {/if}
+
+        {#if showWorkedExample}
+          <aside class="help-panel">
+            <h3>Worked example: {firstNumber} − {secondNumber}</h3>
+
+            <ol>
+              <li>Start with {firstNumber}.</li>
+              <li>Break {secondNumber} into smaller chunks.</li>
+              <li>Subtract one chunk at a time.</li>
+              <li>Keep track of the amount remaining.</li>
+              <li>Answer: {expectedAnswer}.</li>
+            </ol>
+          </aside>
+        {/if}
+      </div>
+      <!-- END WORKSHOP ROWS -->
+    </div>
+    <!-- END BLOCK WORKSHOP -->
+  </div>
+  <!-- END WORKSHOP LAYOUT -->
+</section>
+
+<style>
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  .workshop {
+    max-width: 1050px;
+    margin: 0 auto;
+    padding: 1rem;
+    color: #333;
+    font-family: sans-serif;
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 1.25rem;
+  }
+
+  header h1 {
+    margin-bottom: 0.4rem;
+  }
+
+  .workshop-layout,
+  .block-workshop {
+    min-width: 0;
+  }
+
+  .feedback {
+    min-height: 1.5rem;
+    background: #eff6ff;
+    border-radius: 10px;
+    padding: 0.9rem;
+    margin-top: 1rem;
+    text-align: center;
+  }
+
+  .problem-heading {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    padding: 0.5rem 0;
+  }
+
+  .problem-heading > strong {
+    color: #2563eb;
+    font-size: 1.2rem;
+  }
+
+  .answer-entry {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .answer-entry label {
+    font-weight: 600;
+  }
+
+  .answer-entry {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-left: auto;
+  }
+
+  .workshop-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .workshop-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 190px;
+    gap: 0.75rem;
+    align-items: stretch;
+  }
+
+  .working-area {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-width: 0;
+    padding: 0.75rem;
+    background: #f8fafc;
+    border: 2px solid #cbd5e1;
+    border-radius: 12px;
+  }
+
+  .chunks-area,
+  .calculation-area {
+    min-width: 0;
+    padding: 0.75rem;
+    background: white;
+    border: 2px solid #ddd;
+    border-radius: 12px;
+  }
+
+  .chunks-area {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .chunks {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    align-items: center;
+    align-content: flex-start;
+    gap: 0.5rem;
+    overflow-y: auto;
+    padding: 0.5rem;
+    box-sizing: border-box;
+  }
+
+  .chunk {
+    min-width: 55px;
+    min-height: 48px;
+    padding: 0.5rem;
+    border: 2px solid #93c5fd;
+    border-radius: 9px;
+    background: #dbeafe;
+    color: #1e40af;
+    font-size: 1.3rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .chunk:hover:not(:disabled) {
+    background: #bfdbfe;
+  }
+
+  .chunk.selected {
+    border-color: #2563eb;
+    background: #bfdbfe;
+    outline: 3px solid #93c5fd;
+    transform: translateY(-2px);
+  }
+
+  .chunk-instruction {
+    min-height: 1.2rem;
+    margin: 0.5rem 0 0;
+    color: #64748b;
+    font-size: 0.85rem;
+  }
+
+  .action-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    min-width: 0;
+    padding: 0.75rem;
+    background: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+  }
+
+  .action-panel h3 {
+    margin: 0.25rem 0;
+    font-size: 1rem;
+  }
+
+  .value-card {
+    padding: 0.65rem;
+    background: white;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    text-align: center;
+  }
+
+  .value-card span {
+    display: block;
+    color: #64748b;
+    font-size: 0.8rem;
+  }
+
+  .value-card strong {
+    display: block;
+    font-size: 1.6rem;
+  }
+
+  .selected-label {
+    font-size: 0.9rem;
+  }
+
+  button {
+    border: 0;
+    border-radius: 8px;
+    padding: 0.7rem 0.9rem;
+    background: #2563eb;
+    color: white;
+    font-size: 0.95rem;
+    cursor: pointer;
+  }
+
+  button:hover:not(:disabled) {
+    background: #1d4ed8;
+  }
+
+  button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  button:focus-visible,
+  input:focus-visible {
+    outline: 3px solid #f59e0b;
+    outline-offset: 3px;
+  }
+
+  .action-panel .action-button {
+    width: 100%;
+    min-height: 44px;
+    line-height: 1.25;
+  }
+
+  .action-panel .action-button:disabled {
+    background: #cbd5e1;
+    color: #64748b;
+    opacity: 1;
+  }
+
+  .secondary {
+    background: #64748b;
+  }
+
+  .secondary:hover:not(:disabled) {
+    background: #475569;
+  }
+
+  .split-area {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .split-area label {
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+
+  .split-area input {
+    width: 100%;
+    min-height: 40px;
+    padding: 0.4rem;
+    border: 2px solid #93c5fd;
+    border-radius: 8px;
+    font-size: 1rem;
+    text-align: center;
+  }
+
+  .calculation-area {
+    background: #fff7ed;
+    border-color: #fed7aa;
+  }
+
+  .calculation-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .calculation-step {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.6rem 0.75rem;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    background: white;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .empty-message {
+    color: #64748b;
+    font-size: 0.85rem;
+  }
+
+  .math-journal {
+    min-width: 0;
+    margin-top: 0.75rem;
+    padding: 1rem;
+    background: #fafafa;
+    border: 2px solid #ddd;
+    border-radius: 12px;
+  }
+
+  .math-journal.collapsed {
+    padding: 0.5rem;
+  }
+
+  .journal-toggle {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    background: #e2e8f0;
+    color: #334155;
+    font-weight: bold;
+    text-align: left;
+  }
+
+  .journal-toggle:hover {
+    background: #cbd5e1;
+  }
+
+  .journal-subtitle {
+    color: #64748b;
+    font-size: 0.85rem;
+  }
+
+  .journal-step {
+    display: flex;
+    gap: 0.6rem;
+    padding: 0.75rem 0;
+    border-bottom: 1px solid #ddd;
+  }
+
+  .journal-step.active {
+    padding: 0.75rem;
+    margin: 0.25rem 0;
+    background: #eff6ff;
+    border-radius: 8px;
+  }
+
+  .journal-step.pending {
+    opacity: 0.55;
+  }
+
+  .step-number {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 25px;
+    height: 25px;
+    border-radius: 50%;
+    background: #64748b;
+    color: white;
+    font-weight: bold;
+  }
+
+  .journal-step.active .step-number {
+    background: #2563eb;
+  }
+
+  .journal-step p {
+    margin: 0.4rem 0;
+    font-size: 0.95rem;
+  }
+
+  .journal-step small {
+    color: #64748b;
+  }
+
+  .journal-answer {
+    margin-top: 1rem;
+    padding: 1rem;
+    background: #dcfce7;
+    border-radius: 10px;
+    text-align: center;
+  }
+
+  .journal-answer span {
+    display: block;
+    color: #166534;
+  }
+
+  .journal-answer strong {
+    display: block;
+    font-size: 2rem;
+    color: #15803d;
+  }
+
+  .help-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+  }
+
+  .help-panel {
+    margin-top: 0.75rem;
+    padding: 1rem;
+    background: #fef3c7;
+    border-radius: 10px;
+  }
+
+  @media (max-width: 650px) {
+    .workshop-row {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .action-panel {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .action-panel h3 {
+      grid-column: 1 / -1;
+    }
+
+    .value-card {
+      grid-column: 1 / -1;
+    }
+  }
+
+  @media (max-height: 750px) {
+    .workshop {
+      padding: 0.5rem;
+    }
+
+    header {
+      margin-bottom: 0.5rem;
+    }
+
+    header h1 {
+      font-size: clamp(1.5rem, 4vh, 2.2rem);
+      margin: 0;
+    }
+
+    .feedback {
+      padding: 0.5rem;
+      margin-top: 0.5rem;
+    }
+
+    .workshop-rows {
+      gap: 0.5rem;
+    }
+
+    .working-area,
+    .calculation-area {
+      padding: 0.5rem;
+    }
+
+    .action-panel {
+      padding: 0.5rem;
+      gap: 0.4rem;
+    }
+
+    .value-card {
+      padding: 0.4rem;
+    }
+
+    .value-card strong {
+      font-size: 1.4rem;
+    }
+
+    .action-panel .action-button {
+      min-height: 42px;
+      padding: 0.4rem;
+      font-size: 0.85rem;
+    }
+
+    .help-actions {
+      margin-top: 0.4rem;
+    }
+
+    .help-actions button {
+      padding: 0.5rem 0.7rem;
+    }
+  }
+
+  .preview-chunk:disabled {
+    opacity: 0.65;
+    box-shadow: 0 3px 8px rgb(37 99 235 / 35%);
+    cursor: default;
+    background: #dbeafe;
+    color: #1e40af;
+  }
+
+  .preview-plus {
+    color: #64748b;
+    font-weight: bold;
+    font-size: 1.1rem;
+  }
+
+  .action-panel input {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  .good-chunk {
+    background: #2563eb;
+    color: white;
+    border-color: #1d4ed8;
+  }
+
+  .discouraged-chunk {
+    background: #e5e7eb;
+    color: #6b7280;
+    border-color: #d1d5db;
+  }
+
+  .discouraged-chunk:hover:not(:disabled) {
+    background: #c4c7ce;
   }
 </style>
 </file>
@@ -266,10 +1294,21 @@ export const habitats = [
 <script>
   import CatPortrait from "./CatPortrait.svelte";
 
-  let { mission, status = "locked", rescuedCats = {}, onSelect } = $props();
+  let {
+    group,
+    availableMissions = {},
+    completedMissions = {},
+    rescuedCats = {},
+    onSelect,
+  } = $props();
 
-  let isLocked = $derived(status === "locked");
-  let isCompleted = $derived(status === "completed");
+  let isLocked = $derived(
+    group.missions.every((mission) => !availableMissions[mission.id]),
+  );
+
+  let isCompleted = $derived(
+    group.missions.every((mission) => completedMissions[mission.id]),
+  );
 </script>
 
 <article
@@ -278,53 +1317,44 @@ export const habitats = [
   class:completed={isCompleted}
 >
   <div class="artwork">
-    <img src={mission.habitat.image} alt={mission.habitat.name} />
-
-    {#if isLocked}
-      <span class="status-icon">🔒</span>
-    {:else if isCompleted}
-      <span class="status-icon">✔️</span>
-    {/if}
+    <img src={group.habitat.image} alt={group.habitat.name} />
   </div>
 
   <div class="card-details">
-    <h3>{mission.habitat.name}</h3>
-    <p class="rescue-heading">Rescue:</p>
+    <h3>{group.habitat.name}</h3>
+    <p class="rescue-heading">Choose a cat to rescue:</p>
 
     <div class="cat-options">
-      {#each mission.cats as cat (cat.id)}
+      {#each group.missions as mission (mission.id)}
+        {@const cat = mission.cat}
+        {@const catLocked = !availableMissions[mission.id]}
         {@const isRescued = !!rescuedCats[cat.id]}
+        {@const isMissionCompleted = !!completedMissions[mission.id]}
 
         <button
           class="cat-option"
           class:rescued={isRescued}
-          disabled={isLocked}
-          onclick={() => onSelect(mission.id, cat.id)}
-          aria-label={`Rescue ${cat.name}`}
+          disabled={catLocked}
+          onclick={() => onSelect(mission.id)}
+          aria-label={`Start ${mission.name} to rescue ${cat.name}`}
         >
-          <small>
-            ID: {cat.id} | Name: {cat.name}
-          </small>
           <CatPortrait {cat} />
+          <strong>{cat.name}</strong>
 
-          {#if isRescued}
-            <span class="cat-status">✔️ Rescued!</span>
-          {:else}
-            <span class="cat-status">Rescue me!</span>
-          {/if}
+          <span class="cat-status">
+            {#if catLocked}
+              <span class="cat-status">Locked</span>
+            {:else if isMissionCompleted}
+              <span class="cat-status">Completed</span>
+            {:else if isRescued}
+              <span class="cat-status">Rescued - replay</span>
+            {:else}
+              <span class="cat-status">Rescue me!</span>
+            {/if}
+          </span>
         </button>
       {/each}
     </div>
-  </div>
-
-  <div class="mission-status">
-    {#if isLocked}
-      <span>Locked</span>
-    {:else if isCompleted}
-      <span>Completed</span>
-    {:else}
-      <span>Ready to play!</span>
-    {/if}
   </div>
 </article>
 
@@ -363,20 +1393,6 @@ export const habitats = [
     object-fit: cover;
   }
 
-  .status-icon {
-    position: absolute;
-    top: 8px;
-    right: 8px;
-    display: grid;
-    place-items: center;
-    width: 34px;
-    height: 34px;
-    border-radius: 50%;
-    background: #fffaf0;
-    font-size: 20px;
-    font-weight: bold;
-  }
-
   .card-details {
     padding: 12px;
   }
@@ -397,10 +1413,6 @@ export const habitats = [
 
   .completed {
     border-color: #739b69;
-  }
-
-  .completed .status-icon {
-    color: #3d7837;
   }
 
   .cat-options {
@@ -447,21 +1459,1343 @@ export const habitats = [
     font-size: 0.8rem;
     font-weight: bold;
   }
+</style>
+</file>
 
-  .mission-status {
-    margin-top: auto;
-    padding: 10px 12px;
-    border-top: 1px solid #d6c8a9;
-    background: #f3eddd;
-    font-size: 0.9rem;
+<file path="src/lib/components/RegroupingWorkshop.svelte">
+<script>
+  import { scale, fly } from "svelte/transition";
+
+  let { firstNumber, secondNumber, onReturnToProblem } = $props();
+
+  // Place values
+  const startTens = Math.floor(firstNumber / 10);
+  const startOnes = firstNumber % 10;
+  const subtractTens = Math.floor(secondNumber / 10);
+  const subtractOnes = secondNumber % 10;
+
+  const requiresRegrouping = startOnes < subtractOnes;
+
+  // Give every block a unique identity
+  let nextBlockId = 0;
+
+  function createBlocks(count) {
+    return Array.from({ length: count }, () => ({
+      id: nextBlockId++,
+    }));
+  }
+
+  // Working blocks
+  let tensBlocks = $state(createBlocks(startTens));
+  let onesBlocks = $state(createBlocks(startOnes));
+
+  //completed target blocks
+  let completedTargetTens = $state([]);
+  let completedTargetOnes = $state([]);
+
+  // Interaction state
+  let selectedRodId = $state(null);
+  let exchanged = $state(false);
+  let onesSubtracted = $state(false);
+  let tensSubtracted = $state(false);
+
+  let showHint = $state(false);
+  let showWorkedExample = $state(false);
+
+  let feedback = $state("Let's look at the ones first.");
+
+  let showMathJournal = $state(false);
+
+  let answer = $state("");
+  let answerFeedback = $state("");
+
+  function checkAnswer() {
+    if (answer === "" || answer === null) {
+      answerFeedback = "Enter your answer first.";
+      return;
+    }
+
+    if (Number(answer) === firstNumber - secondNumber) {
+      answerFeedback = "That's right! You solved it!";
+    } else {
+      answerFeedback = "Not quite. Check your calculations and try again.";
+    }
+  }
+
+  // Derived values
+  let tens = $derived(tensBlocks.length);
+  let ones = $derived(onesBlocks.length);
+
+  let currentNumber = $derived(tens * 10 + ones);
+
+  let complete = $derived(onesSubtracted && tensSubtracted);
+  let remainingOnesNeeded = $derived(Math.max(0, subtractOnes - ones));
+
+  let canExchange = $derived(
+    requiresRegrouping && !exchanged && !onesSubtracted,
+  );
+
+  let canSubtractOnes = $derived(
+    !onesSubtracted &&
+      (!requiresRegrouping || exchanged) &&
+      ones >= subtractOnes,
+  );
+
+  let canSubtractTens = $derived(onesSubtracted && !tensSubtracted);
+
+  let remainingToSubtract = $derived(
+    (subtractTens - completedTargetTens.length) * 10 +
+      (subtractOnes - completedTargetOnes.length),
+  );
+
+  // Select a ten rod that is NOT marked for subtraction
+  function selectRod(id) {
+    if (!canExchange) return;
+
+    selectedRodId = selectedRodId === id ? null : id;
+
+    feedback =
+      selectedRodId === null
+        ? "Choose a ten to exchange."
+        : "You selected a ten! Trade it for ten ones.";
+  }
+
+  // Exchange one ten for ten ones
+  function exchangeTen() {
+    if (selectedRodId === null || !canExchange) return;
+
+    tensBlocks = tensBlocks.filter((rod) => rod.id !== selectedRodId);
+
+    selectedRodId = null;
+
+    onesBlocks = [...onesBlocks, ...createBlocks(10)];
+
+    exchanged = true;
+
+    feedback =
+      "Great exchange! One ten became ten ones. We haven't changed the total value!";
+  }
+
+  // Subtract the ones
+  function subtractTheOnes() {
+    if (requiresRegrouping && !exchanged) {
+      feedback = "We need to exchange a ten first!";
+      return;
+    }
+
+    if (onesSubtracted || ones < subtractOnes) return;
+
+    const taken = subtractOnes === 0 ? [] : onesBlocks.slice(-subtractOnes);
+
+    if (subtractOnes > 0) {
+      onesBlocks = onesBlocks.slice(0, -subtractOnes);
+    }
+
+    completedTargetOnes = taken;
+    onesSubtracted = true;
+
+    feedback = "Wonderful! You filled the ones target!";
+  }
+
+  // Subtract the tens
+  function subtractTheTens() {
+    if (!onesSubtracted || tensSubtracted) return;
+
+    const taken = tensBlocks.slice(0, subtractTens);
+
+    tensBlocks = tensBlocks.slice(subtractTens);
+    completedTargetTens = taken;
+    tensSubtracted = true;
+
+    feedback = "You filled both targets! Great work!";
+  }
+
+  // Reset everything
+  function reset() {
+    nextBlockId = 0;
+
+    tensBlocks = createBlocks(startTens);
+    onesBlocks = createBlocks(startOnes);
+
+    completedTargetTens = [];
+    completedTargetOnes = [];
+
+    selectedRodId = null;
+
+    exchanged = false;
+    onesSubtracted = false;
+    tensSubtracted = false;
+
+    showHint = false;
+    showWorkedExample = false;
+
+    feedback = "Let's look at the ones first.";
+
+    answer = "";
+    answerFeedback = "";
+  }
+</script>
+
+<section class="workshop">
+  <header>
+    <h1>Regrouping Workshop</h1>
+  </header>
+
+  <!-- TOP: INSTRUCTIONS -->
+  <div class="feedback" aria-live="polite">
+    {answerFeedback || feedback}
+  </div>
+
+  <div class="workshop-layout">
+    <!-- LEFT: BLOCK WORKSHOP -->
+    <div class="block-workshop">
+      <!-- PROBLEM AND ANSWER -->
+      <div class="problem-heading">
+        <strong>{firstNumber} − {secondNumber} = ?</strong>
+
+        <div class="answer-entry">
+          <label for="regrouping-answer">My answer:</label>
+
+          <input
+            id="regrouping-answer"
+            type="number"
+            step="1"
+            bind:value={answer}
+            placeholder="?"
+            aria-label="Enter your answer"
+          />
+        </div>
+
+        <button
+          class="action-button"
+          onclick={checkAnswer}
+          disabled={answer === "" || answer === null}
+        >
+          Check answer
+        </button>
+
+        {#if complete}
+          <button class="action-button" onclick={onReturnToProblem}>
+            Return to problem
+          </button>
+
+          <button class="secondary" onclick={reset}> Start again </button>
+        {/if}
+      </div>
+      <div class="workshop-rows">
+        <!-- ROW 1: WORKING BLOCKS AND ACTIONS -->
+        <div class="workshop-row">
+          <div class="working-area">
+            <div class="number-display">
+              <!-- TENS TRAY -->
+              <div class="place-value">
+                <h2>Tens</h2>
+
+                <div class="blocks">
+                  {#each tensBlocks as rod, i (rod.id)}
+                    <button
+                      class="rod"
+                      class:selected={selectedRodId === rod.id}
+                      class:exchange-ready={canExchange}
+                      onclick={() => selectRod(rod.id)}
+                      disabled={!canExchange}
+                      aria-label={`Select ten rod ${i + 1} for exchange`}
+                      aria-pressed={selectedRodId === rod.id}
+                      in:fly={{ y: -10, duration: 250 }}
+                      out:scale={{ duration: 180 }}
+                    >
+                      {#each Array(10) as _}
+                        <span class="rod-segment"></span>
+                      {/each}
+                    </button>
+                  {/each}
+
+                  {#if tens === 0}
+                    <span class="empty">No tens remaining</span>
+                  {/if}
+                </div>
+
+                <strong>{tens} tens</strong>
+
+                {#if canExchange}
+                  <p class="column-instruction">Select a blue ten to trade.</p>
+                {:else}
+                  <p class="column-instruction"></p>
+                {/if}
+              </div>
+
+              <!-- ONES TRAY -->
+              <div class="place-value">
+                <h2>Ones</h2>
+
+                <div class="blocks">
+                  {#each onesBlocks as cube (cube.id)}
+                    <span
+                      class="cube"
+                      in:scale={{ duration: 220, start: 0.5 }}
+                      out:scale={{ duration: 180 }}
+                      aria-label="One remaining"
+                    ></span>
+                  {/each}
+
+                  {#if ones === 0}
+                    <span class="empty">No ones remaining</span>
+                  {/if}
+                </div>
+
+                <strong>{ones} ones</strong>
+
+                {#if requiresRegrouping && !exchanged}
+                  <p class="column-instruction warning">
+                    Need {remainingOnesNeeded} more ones!
+                  </p>
+                {:else}
+                  <p class="column-instruction"></p>
+                {/if}
+              </div>
+            </div>
+          </div>
+
+          <aside class="action-panel">
+            <div class="value-card">
+              <span>Working value</span>
+              <strong>{currentNumber}</strong>
+            </div>
+
+            <h3>Actions</h3>
+
+            <button
+              class="action-button"
+              class:action-ready={canExchange && selectedRodId !== null}
+              onclick={exchangeTen}
+              disabled={!canExchange || selectedRodId === null}
+            >
+              1. {exchanged
+                ? "Ten exchanged ✓"
+                : requiresRegrouping
+                  ? "Exchange one ten"
+                  : "No exchange needed"}
+            </button>
+
+            <button
+              class="action-button"
+              class:action-ready={canSubtractOnes}
+              onclick={subtractTheOnes}
+              disabled={!canSubtractOnes}
+            >
+              2. {onesSubtracted
+                ? "Ones subtracted ✓"
+                : `Subtract ${subtractOnes} ones`}
+            </button>
+          </aside>
+        </div>
+
+        <!-- ROW 2: TARGET BLOCKS AND FINAL ACTION -->
+        <div class="workshop-row">
+          <div class="target-area">
+            <div class="target-columns">
+              <div class="target-column">
+                <h4>Tens</h4>
+
+                <div class="blocks">
+                  {#each Array(subtractTens) as _, i}
+                    <div
+                      class="rod"
+                      class:completed={i < completedTargetTens.length}
+                    >
+                      {#each Array(10) as _}
+                        <span class="rod-segment"></span>
+                      {/each}
+                    </div>
+                  {/each}
+                </div>
+
+                <strong>
+                  {completedTargetTens.length} / {subtractTens}
+                </strong>
+              </div>
+
+              <div class="target-column">
+                <h4>Ones</h4>
+
+                <div class="blocks">
+                  {#each Array(subtractOnes) as _, i}
+                    <span
+                      class="cube"
+                      class:completed={i < completedTargetOnes.length}
+                    ></span>
+                  {/each}
+                </div>
+
+                <strong>
+                  {completedTargetOnes.length} / {subtractOnes}
+                </strong>
+              </div>
+            </div>
+          </div>
+
+          <aside class="action-panel">
+            <div class="value-card">
+              <span>Left to subtract</span>
+              <strong>{remainingToSubtract}</strong>
+            </div>
+
+            <button
+              class="action-button"
+              class:action-ready={canSubtractTens}
+              onclick={() => {
+                console.log("Subtract tens clicked");
+                subtractTheTens();
+                console.log("Tens after click:", tensSubtracted);
+              }}
+              disabled={!canSubtractTens}
+            >
+              3. {tensSubtracted
+                ? "Tens subtracted ✓"
+                : `Subtract ${subtractTens} tens`}
+            </button>
+          </aside>
+        </div>
+      </div>
+
+      <!-- RIGHT: MATH JOURNAL -->
+      <aside class="math-journal" class:collapsed={!showMathJournal}>
+        <button
+          class="journal-toggle"
+          onclick={() => (showMathJournal = !showMathJournal)}
+          aria-expanded={showMathJournal}
+        >
+          <span>Math Journal</span>
+          <span>{showMathJournal ? "▲" : "▼"}</span>
+        </button>
+
+        {#if showMathJournal}
+          <p>Original equation {firstNumber} − {secondNumber} = ?</p>
+          <p class="journal-subtitle">Watch how our equation changes.</p>
+
+          <div class="journal-step" class:active={!exchanged}>
+            <span class="step-number">1</span>
+            <div>
+              <strong>Break apart</strong>
+              <p>
+                {firstNumber - startOnes} + {startOnes} − {subtractTens * 10} − {subtractOnes}
+              </p>
+            </div>
+          </div>
+
+          {#if exchanged}
+            <div class="journal-step active">
+              <span class="step-number">2</span>
+              <div>
+                <strong>Exchange</strong>
+                <p>
+                  {(startTens - 1) * 10} + 10 + {startOnes} − {subtractTens *
+                    10} −
+                  {subtractOnes}
+                  =
+                </p>
+                <small>One ten became ten ones.</small>
+                <p>
+                  {(startTens - 1) * 10} - {subtractTens * 10} + {startOnes +
+                    10} -
+                  {subtractOnes}
+                </p>
+                <small>Rearranged</small>
+              </div>
+            </div>
+          {:else}
+            <div class="journal-step pending">
+              <span class="step-number">2</span>
+              <div>
+                <strong>Regroup</strong>
+                <p>Trade one ten for ten ones.</p>
+              </div>
+            </div>
+          {/if}
+
+          {#if onesSubtracted}
+            <div class="journal-step active">
+              <span class="step-number">3</span>
+              <div>
+                <strong>Subtract ones</strong>
+                <p>
+                  {(startTens - (exchanged ? 1 : 0)) * 10}
+                  − {subtractTens * 10}
+                  + {startOnes + (exchanged ? 10 : 0) - subtractOnes}
+                </p>
+                <small>
+                  {startOnes + (requiresRegrouping ? 10 : 0)} − {subtractOnes} =
+                  {ones}
+                </small>
+              </div>
+            </div>
+          {:else}
+            <div class="journal-step pending">
+              <span class="step-number">3</span>
+              <div>
+                <strong>Subtract ones</strong>
+                <p>Take away {subtractOnes} ones.</p>
+              </div>
+            </div>
+          {/if}
+
+          {#if tensSubtracted}
+            <div class="journal-step active">
+              <span class="step-number">4</span>
+              <div>
+                <strong>Subtract tens</strong>
+                <p>{currentNumber}</p>
+                <small>{tens} tens + {ones} ones</small>
+              </div>
+            </div>
+          {:else}
+            <div class="journal-step pending">
+              <span class="step-number">4</span>
+              <div>
+                <strong>Subtract tens</strong>
+                <p>Take away {subtractTens} tens.</p>
+              </div>
+            </div>
+          {/if}
+
+          {#if complete}
+            <div class="journal-answer">
+              <span>Your answer</span>
+              <strong>{currentNumber}</strong>
+            </div>
+          {/if}
+        {/if}
+      </aside>
+
+      <!--HINTS and HELP -->
+      <div class="help-actions">
+        <button class="secondary" onclick={() => (showHint = !showHint)}>
+          {showHint ? "Hide hint" : "Show hint"}
+        </button>
+
+        <button
+          class="secondary"
+          onclick={() => (showWorkedExample = !showWorkedExample)}
+        >
+          {showWorkedExample ? "Hide example" : "Worked example"}
+        </button>
+
+        <button class="secondary" onclick={reset}> Start again </button>
+      </div>
+    </div>
+
+    {#if showHint}
+      <aside class="help-panel">
+        <h3>Hint</h3>
+
+        {#if canExchange}
+          You need {subtractOnes} ones, but only have {ones}. Select a blue ten
+          and exchange it for ten ones.
+        {:else if !onesSubtracted}
+          Take away {subtractOnes} ones from {ones} ones.
+        {:else if !tensSubtracted}
+          Take away {subtractTens} tens from {tens} tens.
+        {:else}
+          You did it! {currentNumber} is your answer.
+        {/if}
+      </aside>
+    {/if}
+
+    {#if showWorkedExample}
+      <aside class="help-panel">
+        <h3>Worked example: {firstNumber} − {secondNumber}</h3>
+        <ol>
+          <li>Start with {startTens} tens and {startOnes} ones.</li>
+          {#if requiresRegrouping}
+            <li>Exchange one ten for ten ones.</li>
+          {:else}
+            <li>No exchange is needed.</li>
+          {/if}
+          <li>Subtract {subtractOnes} ones.</li>
+          <li>Subtract {subtractTens} tens.</li>
+          <li>Answer: {firstNumber - secondNumber}.</li>
+        </ol>
+      </aside>
+    {/if}
+  </div>
+</section>
+
+<style>
+  .workshop {
+    max-width: 1050px;
+    margin: 0 auto;
+    padding: 1rem;
+    color: #333;
+    font-family: sans-serif;
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 1.25rem;
+  }
+
+  header h1 {
+    margin-bottom: 0.4rem;
+  }
+
+  .workshop-layout {
+    display: block;
+  }
+
+  .block-workshop {
+    min-width: 0;
+  }
+
+  .problem-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.75rem;
+  }
+
+  .problem-heading strong {
+    color: #2563eb;
+  }
+
+  .number-display {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+  }
+
+  .place-value {
+    border: 2px solid #ddd;
+    border-radius: 12px;
+    padding: 0.75rem;
+    min-width: 0;
+    text-align: center;
+  }
+
+  .place-value h2 {
+    margin-top: 0;
+  }
+
+  .rod {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    width: 23px;
+    padding: 3px;
+    border: 2px solid #1d4ed8;
+    border-radius: 4px;
+    background: #2563eb;
+    cursor: pointer;
+    transition:
+      background 150ms,
+      transform 150ms;
+  }
+
+  .rod-segment {
+    height: 7px;
+    background: #bfdbfe;
+    border-radius: 2px;
+  }
+
+  .rod:hover:not(:disabled) {
+    transform: translateY(-3px);
+  }
+
+  .rod.selected {
+    background: #d97706;
+    border-color: #92400e;
+    outline: 3px solid #fbbf24;
+  }
+
+  .rod.selected .rod-segment {
+    background: #fef3c7;
+  }
+
+  .rod:disabled {
+    opacity: 1;
+  }
+
+  .cube {
+    display: inline-block;
+    width: 19px;
+    height: 19px;
+    background: #eab308;
+    border: 1px solid #a16207;
+    border-radius: 3px;
+  }
+
+  .column-instruction {
+    font-size: 0.8rem;
+    color: #64748b;
+    min-height: 1.8rem;
+  }
+
+  .warning {
+    color: #b45309;
+  }
+
+  .target-area {
+    background: #fff7ed;
+    border: 1px solid #fed7aa;
+  }
+
+  .math-journal {
+    border: 2px solid #ddd;
+    border-radius: 12px;
+    padding: 1rem;
+    background: #fafafa;
+    position: sticky;
+    top: 1rem;
+  }
+
+  .journal-subtitle {
+    font-size: 0.85rem;
+    color: #64748b;
+    margin-top: 0;
+  }
+
+  .journal-step {
+    display: flex;
+    gap: 0.6rem;
+    padding: 0.75rem 0;
+    border-bottom: 1px solid #ddd;
+    transition: background 200ms;
+  }
+
+  .journal-step.active {
+    background: #eff6ff;
+    border-radius: 8px;
+    padding: 0.75rem;
+    margin: 0.25rem 0;
+  }
+
+  .journal-step.pending {
+    opacity: 0.55;
+  }
+
+  .step-number {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 25px;
+    height: 25px;
+    border-radius: 50%;
+    background: #64748b;
+    color: white;
     font-weight: bold;
+  }
+
+  .journal-step.active .step-number {
+    background: #2563eb;
+  }
+
+  .journal-step p {
+    margin: 0.4rem 0;
+    font-size: 0.95rem;
+    overflow-wrap: anywhere;
+  }
+
+  .journal-step small {
+    color: #64748b;
+  }
+
+  .journal-answer {
+    margin-top: 1rem;
+    padding: 1rem;
+    background: #dcfce7;
+    border-radius: 10px;
+    text-align: center;
+  }
+
+  .journal-answer span {
+    display: block;
+    color: #166534;
+  }
+
+  .journal-answer strong {
+    display: block;
+    font-size: 2rem;
+    color: #15803d;
+  }
+
+  .feedback {
+    background: #eff6ff;
+    border-radius: 10px;
+    padding: 0.9rem;
+    margin-top: 1rem;
+    text-align: center;
+  }
+
+  .help-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+  }
+
+  button {
+    border: 0;
+    border-radius: 8px;
+    padding: 0.7rem 0.9rem;
+    background: #2563eb;
+    color: white;
+    font-size: 0.95rem;
+    cursor: pointer;
+  }
+
+  button:hover:not(:disabled) {
+    background: #1d4ed8;
+  }
+
+  button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  button:focus-visible {
+    outline: 3px solid #f59e0b;
+    outline-offset: 3px;
+  }
+
+  .secondary {
+    background: #64748b;
+  }
+
+  .secondary:hover:not(:disabled) {
+    background: #475569;
+  }
+
+  .empty {
+    color: #777;
+    font-size: 0.8rem;
+  }
+
+  .help-panel {
+    background: #fef3c7;
+    border-radius: 10px;
+    padding: 1rem;
+    margin-top: 0.75rem;
+  }
+
+  @media (max-width: 700px) {
+    .workshop-layout {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .help-actions {
+      grid-column: 1;
+    }
+
+    .math-journal {
+      position: static;
+    }
+  }
+  @media (max-width: 400px) {
+    .workshop {
+      padding: 0.5rem;
+    }
+
+    .number-display {
+      gap: 0.4rem;
+    }
+
+    .place-value {
+      padding: 0.5rem;
+    }
+
+    .rod {
+      width: 19px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .rod {
+      transition: none;
+    }
+  }
+
+  .target-area {
+    background: #fff7f7;
+    border: 2px solid #e5b4b4;
+    border-radius: 12px;
+    padding: 0.75rem;
+  }
+
+  .target-column {
+    text-align: center;
+  }
+
+  .target-column h4 {
+    margin-bottom: 0.5rem;
+  }
+
+  .target-column .rod {
+    background: #c96c6c;
+    border-color: #a84444;
+  }
+
+  .target-column .rod .rod-segment {
+    background: #f6caca;
+  }
+
+  .target-column .cube {
+    background: #c96c6c;
+    border-color: #a84444;
+  }
+
+  .target-column .completed {
+    background: #2563eb;
+    border-color: #1d4ed8;
+  }
+
+  .target-column .completed .rod-segment {
+    background: #bfdbfe;
+  }
+
+  .target-column .cube.completed {
+    background: #eab308;
+    border: 1px solid #a16207;
+  }
+
+  .blocks {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: flex-start;
+    gap: 5px;
+  }
+
+  .rod {
+    display: flex;
+    flex-direction: column;
+    flex: 0 0 23px;
+    width: 23px;
+    box-sizing: border-box;
+  }
+
+  .target-columns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+    align-items: stretch;
+  }
+
+  .target-column {
+    min-width: 0;
+    padding: 0.5rem;
+    border: 1px solid #e5b4b4;
+    border-radius: 8px;
+    background: #fffafa;
+    text-align: center;
+  }
+
+  .target-column .blocks {
+    min-height: 85px;
+    align-content: flex-start;
+  }
+
+  .target-column h4 {
+    margin-top: 0;
+  }
+
+  .help-actions {
+    grid-column: 1 / -1;
+  }
+
+  .block-workshop {
+    min-width: 0;
+  }
+
+  .math-journal {
+    min-width: 0;
+    align-self: start;
+  }
+
+  .target-area {
+    margin-top: 1rem;
+  }
+
+  .working-area {
+    margin-bottom: 0.75rem;
+  }
+
+  /* Keep working trays the same size */
+  .place-value {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 290px;
+    box-sizing: border-box;
+  }
+
+  /* Keep block display areas consistent */
+  .place-value .blocks {
+    width: 100%;
+    min-height: 100px;
+    align-content: flex-start;
+  }
+
+  /* Reserve space for instructions */
+  .column-instruction {
+    min-height: 2.5rem;
+    margin: 0.5rem 0;
+  }
+
+  /* Keep the tray counts in a consistent position */
+  .place-value > strong {
+    margin-top: 0.5rem;
+  }
+
+  /* Outer working area */
+  .working-area {
+    background: #f8fafc;
+    border: 2px solid #cbd5e1;
+    border-radius: 12px;
+    padding: 0.75rem;
+    margin-bottom: 1rem;
+  }
+
+  /* Keep two place-value trays side by side */
+  .number-display {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+
+  /* Tens tray: blue */
+  .place-value:first-child {
+    background: #eff6ff;
+    border-color: #93c5fd;
+  }
+
+  .place-value:first-child h2 {
+    color: #1d4ed8;
+  }
+
+  /* Ones tray: yellow */
+  .place-value:last-child {
+    background: #fefce8;
+    border-color: #fde047;
+  }
+
+  .place-value:last-child h2 {
+    color: #a16207;
+  }
+  /* Draw attention to rods that can be exchanged */
+  .rod.exchange-ready:not(.selected):not(:has(~ .selected)) {
+    animation: exchange-pulse 1.6s ease-in-out infinite;
+    cursor: pointer;
+  }
+
+  @keyframes exchange-pulse {
+    0%,
+    100% {
+      box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.15);
+    }
+
+    50% {
+      box-shadow: 0 0 0 5px rgba(37, 99, 235, 0.3);
+    }
+  }
+
+  /* Strong highlight for the selected rod */
+  .rod.exchange-ready.selected {
+    background: #d97706;
+    border-color: #92400e;
+    outline: 3px solid #fbbf24;
+    transform: translateY(-4px);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .rod.exchange-ready {
+      animation: none;
+    }
+  }
+
+  .math-journal {
+    min-width: 0;
+  }
+
+  .math-journal.collapsed {
+    padding: 0.5rem;
+  }
+
+  .journal-toggle {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    background: #e2e8f0;
+    color: #334155;
+    font-weight: bold;
+    text-align: left;
+  }
+
+  .journal-toggle:hover {
+    background: #cbd5e1;
+  }
+
+  /* Two stacked rows */
+  .workshop-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .workshop-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 190px;
+    gap: 0.75rem;
+    align-items: stretch;
+  }
+
+  /* Working trays */
+  .working-area {
+    min-width: 0;
+    margin: 0;
+  }
+
+  .number-display {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .place-value {
+    min-height: 235px;
+  }
+
+  /* Right-hand action panels */
+  .action-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    padding: 0.75rem;
+    background: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+    min-width: 0;
+  }
+
+  .action-panel h3 {
+    margin: 0.25rem 0;
+    font-size: 1rem;
+  }
+
+  .value-card {
+    background: white;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 0.75rem;
+    text-align: center;
+  }
+
+  .value-card span {
+    display: block;
+    color: #64748b;
+    font-size: 0.85rem;
+  }
+
+  .value-card strong {
+    display: block;
+    font-size: 1.8rem;
+  }
+
+  /* Persistent buttons */
+  .action-panel .action-button {
+    width: 100%;
+    min-height: 52px;
+    margin: 0;
+    line-height: 1.25;
+  }
+
+  .action-panel .action-button:disabled {
+    background: #cbd5e1;
+    color: #64748b;
+    opacity: 1;
+  }
+
+  .action-panel .action-button.action-ready {
+    background: #2563eb;
+    color: white;
+  }
+
+  .action-panel .action-button.action-ready:hover {
+    background: #1d4ed8;
+  }
+
+  /* Target trays */
+  .target-area {
+    min-width: 0;
+    margin: 0;
+  }
+
+  /* Narrow screens */
+  @media (max-width: 650px) {
+    .workshop-row {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .action-panel {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .action-panel h3 {
+      grid-column: 1 / -1;
+    }
+
+    .value-card {
+      grid-column: 1 / -1;
+    }
+  }
+
+  /* Compact workshop for shorter browser windows */
+  @media (max-height: 750px) {
+    .workshop {
+      padding: 0.5rem;
+    }
+
+    header {
+      margin-bottom: 0.5rem;
+    }
+
+    header h1 {
+      font-size: clamp(1.5rem, 4vh, 2.2rem);
+      margin: 0;
+    }
+
+    .feedback {
+      padding: 0.5rem;
+      margin-top: 0.5rem;
+    }
+
+    .workshop-rows {
+      gap: 0.5rem;
+    }
+
+    .workshop-row {
+      gap: 0.5rem;
+    }
+
+    .working-area,
+    .target-area {
+      padding: 0.5rem;
+    }
+
+    .place-value {
+      min-height: 170px;
+      padding: 0.5rem;
+    }
+
+    .place-value .blocks {
+      min-height: 65px;
+      gap: 3px;
+    }
+
+    .target-column .blocks {
+      min-height: 55px;
+    }
+
+    .target-column {
+      padding: 0.35rem;
+    }
+
+    .action-panel {
+      padding: 0.5rem;
+      gap: 0.4rem;
+    }
+
+    .value-card {
+      padding: 0.4rem;
+    }
+
+    .value-card strong {
+      font-size: 1.4rem;
+    }
+
+    .action-panel .action-button {
+      min-height: 42px;
+      padding: 0.4rem;
+      font-size: 0.85rem;
+    }
+
+    .help-actions {
+      margin-top: 0.4rem;
+    }
+
+    .help-actions button {
+      padding: 0.5rem 0.7rem;
+    }
+  }
+
+  .completion-actions {
+    display: flex;
+    justify-content: center;
+    gap: 0.75rem;
+    margin: 0.75rem 0;
+    padding: 0.75rem;
+    background: #dcfce7;
+    border: 1px solid #86efac;
+    border-radius: 12px;
+  }
+
+  .completion-actions button {
+    min-width: 140px;
+  }
+
+  @media (max-width: 450px) {
+    .completion-actions {
+      flex-direction: column;
+    }
+  }
+
+  .answer-entry {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .answer-entry label {
+    font-weight: 600;
+  }
+
+  .answer-entry input {
+    width: 85px;
+    min-height: 42px;
+    padding: 0.4rem;
+    border: 2px solid #93c5fd;
+    border-radius: 8px;
+    font-size: 1.2rem;
+    text-align: center;
+  }
+
+  .feedback {
+    min-height: 1.5rem;
+  }
+
+  .problem-heading {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    padding: 0.5rem 0;
+  }
+
+  .answer-entry {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-left: auto;
   }
 </style>
 </file>
 
 <file path="src/lib/game/game-state.svelte.js">
+import { missions } from "./missions.js";
 import { generateSubtractionProblem } from "../math/problem-generator.js";
-import { missions } from "../game/missions.js";
 
 /*
 - [ ] Create the home screen and mission screen.
@@ -491,15 +2825,38 @@ resetProblem()	Clear the current problem's interaction state
 resetMission()	Clear active mission state
 */
 
+/**
+ * @typedef {import("./missions.js").Mission} Mission
+ * @typedef {import("../collection/cats.js").Cat} Cat
+ */
+
+/**
+ * @typedef {Object} SubtractionProblem
+ * @property {number} firstNumber
+ * @property {number} secondNumber
+ * @property {number} answer
+ */
+
 // persistent player progress
 let numberFish = $state(0);
+
+/** @type {Record<number, Cat>} */
 let rescuedCats = $state({});
+
+/** @type {Record<number, boolean>} */
 let availableMissions = $state({});
+
+/** @type {Record<number, boolean>} */
 let completedMissions = $state({});
 
 // active gameplay state
+
+/** @type {Mission | null} */
 let currentMission = $state(null);
+
+/** @type {SubtractionProblem | null} */
 let currentProblem = $state(null);
+
 let problemsCompleted = $state(0);
 let missionComplete = $state(false);
 let answerFeedback = $state("");
@@ -526,7 +2883,7 @@ export function initializeGame() {
   firstMissionCompletion = false;
 }
 
-export function startMission(missionId) {
+export function startMission(/** @type {number} */ missionId) {
   //open the mission screen
   const mission = missions.find((m) => m.id === missionId);
 
@@ -567,7 +2924,7 @@ export function getGameState() {
   };
 }
 
-export function submitAnswer(value) {
+export function submitAnswer(/** @type {string | number} */ value) {
   if (!currentProblem || answerCorrect) return;
 
   if (String(value).trim() === "") {
@@ -594,7 +2951,7 @@ export function submitAnswer(value) {
 }
 
 export function completeProblem() {
-  if (!currentProblem || !answerCorrect) return;
+  if (!currentMission || !currentProblem || !answerCorrect) return;
 
   problemsCompleted += 1;
   answerFeedback = "";
@@ -633,7 +2990,7 @@ export function completeMission() {
   }
 }
 
-export function rescueCat(cat) {
+export function rescueCat(/** @type {Cat | null | undefined} */ cat) {
   if (!cat) return;
 
   if (rescuedCats[cat.id]) return;
@@ -660,6 +3017,21 @@ export function resetMission() {
 import { cats } from "../collection/cats.js";
 import { habitats } from "../collection/habitats.js";
 
+/**
+ * @typedef {import("../collection/cats.js").Cat} Cat
+ * @typedef {import("../collection/habitats.js").Habitat} Habitat
+ *
+ * @typedef {Object} Mission
+ * @property {number} id
+ * @property {string} name
+ * @property {Habitat} habitat
+ * @property {Cat} cat
+ * @property {number} fishRewardFirst
+ * @property {number} fishRewardRepeat
+ * @property {number} problemCount
+ */
+
+/** @type {Mission[]} */
 export const missions = [
   {
     id: 1,
@@ -677,7 +3049,7 @@ export const missions = [
     cat: cats[1],
     fishRewardFirst: 5,
     fishRewardRepeat: 1,
-    problemCount: 5,
+    problemCount: 3,
   },
   {
     id: 3,
@@ -734,6 +3106,12 @@ export const missions = [
     problemCount: 5,
   },
 ];
+
+/** @type {{ habitat: Habitat, missions: Mission[] }[]} */
+export const missionGroups = habitats.map((habitat) => ({
+  habitat,
+  missions: missions.filter((mission) => mission.habitat.id === habitat.id),
+}));
 </file>
 
 <file path="src/lib/game/progression.js">
@@ -750,10 +3128,23 @@ export const missions = [
 
 <file path="src/lib/math/problem-generator.js">
 // problem-generator.js
+
+/**
+ * @typedef {import("./regrouping.js").SubtractionSolution} SubtractionSolution
+ *
+ * @typedef {Object} SubtractionProblem
+ * @property {number} firstNumber
+ * @property {number} secondNumber
+ * @property {number} answer
+ * @property {boolean} requiresRegrouping
+ * @property {SubtractionSolution["steps"]} steps
+ */
+
 import { calculateSolution } from "./regrouping.js";
 
 // -----------Problem Generation ----------
 
+/** @returns {SubtractionProblem} */
 export function generateSubtractionProblem({
   minMinuend = 10,
   maxMinuend = 99,
@@ -838,9 +3229,24 @@ export function regroup(number) {
 
 // -----------Worked Solution ----------
 /**
+ * @typedef {Object} SolutionStep
+ * @property {"start" | "exchange" | "subtract-ones" | "subtract-tens" | "answer"} type
+ * @property {string} description
+ * @property {number} tens
+ * @property {number} ones
+ */
+
+/**
+ * @typedef {Object} SubtractionSolution
+ * @property {number} answer
+ * @property {boolean} requiresRegrouping
+ * @property {SolutionStep[]} steps
+ */
+
+/**
  * @param {number} firstNumber
  * @param {number} secondNumber
- * @returns {Object}
+ * @returns {SubtractionSolution}
  */
 export function calculateSolution(firstNumber, secondNumber) {
   const first = tensAndOnesPlace(firstNumber);
@@ -851,6 +3257,7 @@ export function calculateSolution(firstNumber, secondNumber) {
   let workingTens = first.tens;
   let workingOnes = first.ones;
 
+  /** @type {SolutionStep[]} */
   const steps = [
     {
       type: "start",
@@ -917,364 +3324,17 @@ export function calculateSolution(firstNumber, secondNumber) {
 <button type="button" class="counter" onclick={() => count++}>Count is {count}</button>
 </file>
 
-<file path="src/lib/RegroupingWorkshop.svelte">
-<script>
-  const startTens = 6;
-  const startOnes = 4;
-  const subtractTens = 3;
-  const subtractOnes = 8;
-
-  let tens = startTens;
-  let ones = startOnes;
-
-  let exchanged = false;
-  let onesSubtracted = false;
-  let tensSubtracted = false;
-
-  let showHint = false;
-  let showWorkedExample = false;
-
-  let feedback = "Let's look at the ones first.";
-
-  $: complete = tensSubtracted;
-  $: currentNumber = tens * 10 + ones;
-
-  function exchangeTen() {
-    if (exchanged) return;
-
-    if (tens === 0) {
-      feedback = "There isn't a ten to exchange.";
-      return;
-    }
-
-    tens -= 1;
-    ones += 10;
-    exchanged = true;
-
-    feedback = "Great exchange! One ten became ten ones.";
-  }
-
-  function subtractTheOnes() {
-    if (!exchanged) {
-      feedback = "Let's exchange one ten first.";
-      return;
-    }
-
-    if (onesSubtracted) return;
-
-    ones -= subtractOnes;
-    onesSubtracted = true;
-
-    feedback = "Well done! You have 6 ones left.";
-  }
-
-  function subtractTheTens() {
-    if (!onesSubtracted) {
-      feedback = "Let's subtract the ones first.";
-      return;
-    }
-
-    if (tensSubtracted) return;
-
-    tens -= subtractTens;
-    tensSubtracted = true;
-
-    feedback = "You solved it! 2 tens and 6 ones make 26.";
-  }
-
-  function reset() {
-    tens = startTens;
-    ones = startOnes;
-
-    exchanged = false;
-    onesSubtracted = false;
-    tensSubtracted = false;
-
-    showHint = false;
-    showWorkedExample = false;
-
-    feedback = "Let's look at the ones first.";
-  }
-</script>
-
-<svelte:head>
-  <title>Regrouping Workshop</title>
-</svelte:head>
-
-<section class="workshop">
-  <header>
-    <h1>Regrouping Workshop</h1>
-    <p>Let's solve 64 − 38 together!</p>
-  </header>
-
-  <div class="problem">
-    <span>64</span>
-    <span>−</span>
-    <span>38</span>
-    <span>=</span>
-    <span>{complete ? "26" : "?"}</span>
-  </div>
-
-  <div class="number-display">
-    <div class="place-value">
-      <h2>Tens</h2>
-      <div class="rods" aria-label={`${tens} tens`}>
-        {#each Array(tens) as _, i}
-          <div class="rod" aria-label="One ten">
-            {#each Array(10) as _, j}
-              <span class="rod-segment"></span>
-            {/each}
-          </div>
-        {/each}
-        {#if tens === 0}
-          <span class="empty">No tens remaining</span>
-        {/if}
-      </div>
-      <strong>{tens} tens</strong>
-    </div>
-
-    <div class="place-value">
-      <h2>Ones</h2>
-      <div class="ones" aria-label={`${ones} ones`}>
-        {#each Array(ones) as _, i}
-          <span class="cube" aria-label="One"></span>
-        {/each}
-        {#if ones === 0}
-          <span class="empty">No ones remaining</span>
-        {/if}
-      </div>
-      <strong>{ones} ones</strong>
-    </div>
-  </div>
-
-  <div class="total">
-    Current value: <strong>{currentNumber}</strong>
-  </div>
-
-  <div class="feedback" aria-live="polite">
-    {feedback}
-  </div>
-
-  <div class="actions">
-    {#if !exchanged}
-      <button onclick={exchangeTen}> Exchange one ten for ten ones </button>
-    {:else if !onesSubtracted}
-      <button onclick={subtractTheOnes}> Subtract 8 ones </button>
-    {:else if !tensSubtracted}
-      <button onclick={subtractTheTens}> Subtract 3 tens </button>
-    {:else}
-      <div class="success">
-        <h2>Great work!</h2>
-        <p>64 − 38 = 26</p>
-      </div>
-    {/if}
-
-    <button class="secondary" onclick={() => (showHint = !showHint)}>
-      {showHint ? "Hide hint" : "Show hint"}
-    </button>
-
-    <button
-      class="secondary"
-      onclick={() => (showWorkedExample = !showWorkedExample)}
-    >
-      {showWorkedExample ? "Hide worked example" : "Show worked example"}
-    </button>
-
-    <button class="secondary" onclick={reset}> Start again </button>
-  </div>
-
-  {#if showHint}
-    <aside class="hint">
-      <h2>Hint</h2>
-      {#if !exchanged}
-        Can you take 8 ones away from 4 ones? Try exchanging one ten for ten
-        ones.
-      {:else if !onesSubtracted}
-        You have 14 ones now. What is 14 − 8?
-      {:else if !tensSubtracted}
-        You have 5 tens. What is 5 − 3?
-      {:else}
-        You did it! Two tens and six ones make 26.
-      {/if}
-    </aside>
-  {/if}
-
-  {#if showWorkedExample}
-    <aside class="worked-example">
-      <h2>Worked example: 64 − 38</h2>
-      <ol>
-        <li>Start with 6 tens and 4 ones.</li>
-        <li>Exchange one ten: 5 tens and 14 ones.</li>
-        <li>Subtract 8 ones: 6 ones remain.</li>
-        <li>Subtract 3 tens: 2 tens remain.</li>
-        <li>Answer: 26.</li>
-      </ol>
-      <p>
-        We haven't changed the total value. We have just represented 64 in a
-        different way!
-      </p>
-    </aside>
-  {/if}
-</section>
-
-<style>
-  .workshop {
-    max-width: 700px;
-    margin: 0 auto;
-    padding: 1.5rem;
-    font-family: sans-serif;
-    color: #333;
-  }
-
-  header,
-  .problem,
-  .total,
-  .feedback {
-    text-align: center;
-  }
-
-  .problem {
-    font-size: 2.5rem;
-    font-weight: bold;
-    margin: 1.5rem;
-  }
-
-  .number-display {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 1rem;
-  }
-
-  .place-value {
-    border: 2px solid #ddd;
-    border-radius: 12px;
-    padding: 1rem;
-    min-width: 0;
-  }
-
-  .place-value h2 {
-    text-align: center;
-  }
-
-  .rods,
-  .ones {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    align-content: flex-start;
-    gap: 0.5rem;
-    min-height: 120px;
-    padding: 0.5rem;
-  }
-
-  .rod {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    width: 25px;
-    padding: 2px;
-    background: #2563eb;
-    border-radius: 4px;
-  }
-
-  .rod-segment {
-    height: 9px;
-    background: #bfdbfe;
-    border-radius: 2px;
-  }
-
-  .cube {
-    width: 20px;
-    height: 20px;
-    background: #eab308;
-    border: 1px solid #a16207;
-    border-radius: 3px;
-  }
-
-  .place-value strong {
-    display: block;
-    text-align: center;
-  }
-
-  .empty {
-    color: #777;
-    font-size: 0.85rem;
-  }
-
-  .total,
-  .feedback {
-    margin: 1rem 0;
-    font-size: 1.1rem;
-  }
-
-  .feedback {
-    padding: 1rem;
-    background: #eff6ff;
-    border-radius: 8px;
-  }
-
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 0.75rem;
-  }
-
-  button {
-    border: 0;
-    border-radius: 8px;
-    padding: 0.8rem 1rem;
-    background: #2563eb;
-    color: white;
-    font-size: 1rem;
-    cursor: pointer;
-  }
-
-  button:hover {
-    background: #1d4ed8;
-  }
-
-  button:focus-visible {
-    outline: 3px solid #f59e0b;
-    outline-offset: 3px;
-  }
-
-  button.secondary {
-    background: #64748b;
-  }
-
-  aside,
-  .success {
-    margin-top: 1rem;
-    padding: 1rem;
-    border-radius: 8px;
-    background: #fef3c7;
-  }
-
-  .success {
-    width: 100%;
-    text-align: center;
-    background: #dcfce7;
-  }
-
-  @media (max-width: 450px) {
-    .number-display {
-      grid-template-columns: 1fr;
-    }
-  }
-</style>
-</file>
-
 <file path="src/routes/Home.svelte">
 <script>
   import MissionCard from "../lib/components/MissionCard.svelte";
-  import { missions } from "../lib/game/missions.js";
+  import { missionGroups } from "../lib/game/missions.js";
   import { getGameState } from "../lib/game/game-state.svelte.js";
 
   let { onStartMission, onOpenSanctuary } = $props();
 
   let game = $derived(getGameState());
 
+  /** @param {number} missionId */
   function getMissionStatus(missionId) {
     if (game.completedMissions[missionId]) {
       return "completed";
@@ -1297,28 +3357,29 @@ export function calculateSolution(firstNumber, secondNumber) {
     <h1>Herding Cats: Math Edition</h1>
     <p>Every cat needs a hero. Ready for a rescue?</p>
   </header>
+  <nav class="options">
+    <button class="option" onclick={onOpenSanctuary}>Visit Sanctuary</button>
+    <button class="option">Collection</button>
+  </nav>
 
-  <div class="fish-count">
+  <span class="fish-count">
     <p>Fish: {game.numberFish}</p>
-  </div>
+  </span>
 
   <main>
     <h2>Choose a Rescue Mission</h2>
 
     <div class="mission-grid">
-      {#each missions as mission (mission.id)}
+      {#each missionGroups as group (group.habitat.id)}
         <MissionCard
-          {mission}
-          status={getMissionStatus(mission.id)}
+          {group}
+          availableMissions={game.availableMissions}
+          completedMissions={game.completedMissions}
+          rescuedCats={game.rescuedCats}
           onSelect={onStartMission}
         />
       {/each}
     </div>
-
-    <nav class="options">
-      <button class="option" onclick={onOpenSanctuary}>Visit Sanctuary</button>
-      <button class="option">Collection</button>
-    </nav>
   </main>
 </section>
 
@@ -1336,7 +3397,7 @@ export function calculateSolution(firstNumber, secondNumber) {
   }
 
   .fish-count {
-    text-align: right;
+    text-align: center;
     font-weight: bold;
     margin-bottom: 20px;
   }
@@ -1486,24 +3547,103 @@ export function calculateSolution(firstNumber, secondNumber) {
     submitAnswer,
     completeProblem,
   } from "../lib/game/game-state.svelte.js";
+
+  import RegroupingWorkshop from "../lib/components/RegroupingWorkshop.svelte";
+  import ChunkingWorkshop from "../lib/components/ChunkingWorkshop.svelte";
   import { missions } from "../lib/game/missions.js";
+  import CatPortrait from "../lib/components/CatPortrait.svelte";
 
-  let game = $derived(getGameState());
-  let answer = $state("");
-
+  //props
   let { onReturnHome } = $props();
 
+  //states
+  let game = $derived(getGameState());
+  let answer = $state("");
+  let activeWorkshop = $state(null);
+
   let answerInput = $state();
+
+  //buttons
+  let workshopButton = $state();
+  let closeButton = $state();
+  let regroupingButton = $state();
+  let chunkingButton = $state();
+  let lastWorkshopButton = $state();
+  let returnHomeButton = $state();
+
+  //derived
+  let isLastProblem = $derived(
+    game.problemsCompleted >= game.currentMission.problemCount - 1,
+  );
+
+  let actionButtonLabel = $derived(
+    game.answerCorrect
+      ? isLastProblem
+        ? "Complete Mission"
+        : "Next Problem"
+      : "Check Answer",
+  );
 
   $effect(() => {
     game.currentProblem;
     answerInput?.focus();
   });
+
+  $effect(() => {
+    if (activeWorkshop) {
+      closeButton?.focus();
+    }
+  });
+
+  $effect(() => {
+    if (game.missionComplete) {
+      returnHomeButton?.focus();
+    }
+  });
+
+  function handleSubmit(event) {
+    event.preventDefault();
+
+    if (game.answerCorrect) {
+      handleNextProblem();
+    } else {
+      submitAnswer(answer);
+
+      if (!game.answerCorrect) {
+        answerInput?.select();
+      }
+    }
+  }
+
+  function handleNextProblem() {
+    answer = "";
+    completeProblem();
+  }
+
+  function openWorkshop(workshop) {
+    lastWorkshopButton =
+      workshop === "regrouping" ? regroupingButton : chunkingButton;
+
+    activeWorkshop = workshop;
+  }
+
+  function closeWorkshop() {
+    activeWorkshop = null;
+    lastWorkshopButton?.focus();
+  }
+
+  function handleKey(event) {
+    if (event.key === "Escape" && activeWorkshop) {
+      closeWorkshop();
+    }
+  }
 </script>
 
 <svelte:head>
   <title>Rescue Mission</title>
 </svelte:head>
+
+<svelte:window onkeydown={handleKey} />
 
 <section
   class="mission-scene"
@@ -1511,13 +3651,15 @@ export function calculateSolution(firstNumber, secondNumber) {
 >
   <div class="mission-content">
     <header>
+      <button onclick={onReturnHome}>Home</button>
+
       <h1>Rescue Mission</h1>
 
       {#if game.currentMission}
         <p>{game.currentMission.name}</p>
         <p>
-          Problems completed: {game.problemsCompleted} / {game.currentMission
-            .problemCount}
+          Problems completed: {game.problemsCompleted} /
+          {game.currentMission.problemCount}
         </p>
       {/if}
     </header>
@@ -1525,50 +3667,78 @@ export function calculateSolution(firstNumber, secondNumber) {
     {#if game.missionComplete}
       <div class="mission-complete">
         <h2>Mission Complete!</h2>
+
+        <CatPortrait cat={game.currentMission.cat} completion />
+
         {#if game.firstMissionCompletion}
           <p>You earned {game.currentMission.fishRewardFirst} fish!</p>
 
           <h3>You rescued {game.currentMission.cat.name}</h3>
 
-          <p>Welcome to your new home, {game.currentMission.cat.name}!</p>
+          <p>
+            Welcome to your new home, {game.currentMission.cat.name}!
+          </p>
         {:else}
           <p>Great work! You completed this mission again!</p>
           <p>You earned {game.currentMission.fishRewardRepeat} fish!</p>
           <p>Your fish and rescued cats are safe in your sanctuary.</p>
         {/if}
-        <button onclick={onReturnHome}> Return Home </button>
+
+        <button bind:this={returnHomeButton} onclick={onReturnHome}>
+          Return Home
+        </button>
       </div>
     {:else if game.currentProblem}
       <div class="problem">
         <h2>
-          {game.currentProblem.firstNumber} - {game.currentProblem.secondNumber}
+          {game.currentProblem.firstNumber} -
+          {game.currentProblem.secondNumber}
         </h2>
 
-        <label for="answer">Your answer:</label>
-        <input
-          id="answer"
-          type="number"
-          bind:value={answer}
-          bind:this={answerInput}
-        />
+        <form onsubmit={handleSubmit}>
+          <div class="answer-controls">
+            <label for="answer">Your answer:</label>
 
-        <button onclick={() => submitAnswer(answer)}>Check Answer</button>
+            <input
+              id="answer"
+              type="number"
+              bind:value={answer}
+              bind:this={answerInput}
+            />
+
+            <button
+              class="action-button"
+              type="submit"
+              disabled={!game.answerCorrect && answer === ""}
+            >
+              {actionButtonLabel}
+            </button>
+          </div>
+        </form>
 
         {#if game.answerFeedback}
           <p>{game.answerFeedback}</p>
         {/if}
 
-        {#if game.answerCorrect}
+        <div class="workshop-buttons">
           <button
-            onclick={() => {
-              answer = "";
-              completeProblem();
-            }}
+            class="workshop-button"
+            bind:this={regroupingButton}
+            onclick={() => openWorkshop("regrouping")}
           >
-            Next Problem
+            <span aria-hidden="true">🧮</span>
+            Regrouping Workshop
           </button>
-        {/if}
 
+          <button
+            class="workshop-button chunking-button"
+            bind:this={chunkingButton}
+            onclick={() => openWorkshop("chunking")}
+          >
+            <span aria-hidden="true">➖</span>
+            Chunking Workshop
+          </button>
+        </div>
         <p>
           Use your math skills to navigate through challenges and rescue the
           kitten.
@@ -1580,21 +3750,61 @@ export function calculateSolution(firstNumber, secondNumber) {
   </div>
 </section>
 
+{#if activeWorkshop}
+  <div
+    class="workshop-backdrop"
+    role="presentation"
+    onclick={(event) => {
+      if (event.target === event.currentTarget) {
+        closeWorkshop();
+      }
+    }}
+  >
+    <div
+      class="workshop-window"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="workshop-title"
+      tabindex="-1"
+    >
+      <button
+        class="workshop-close"
+        bind:this={closeButton}
+        onclick={closeWorkshop}
+        aria-label="Close workshop"
+      >
+        X
+      </button>
+
+      {#if activeWorkshop === "regrouping"}
+        <RegroupingWorkshop
+          firstNumber={game.currentProblem.firstNumber}
+          secondNumber={game.currentProblem.secondNumber}
+          onReturnToProblem={closeWorkshop}
+        />
+      {:else if activeWorkshop === "chunking"}
+        <ChunkingWorkshop
+          firstNumber={game.currentProblem.firstNumber}
+          secondNumber={game.currentProblem.secondNumber}
+          onReturnToProblem={closeWorkshop}
+        />
+      {/if}
+    </div>
+  </div>
+{/if}
+
 <style>
   .mission-scene {
     min-height: 100vh;
     width: 100%;
-
     background-image: linear-gradient(
         rgba(255, 255, 255, 0.15),
         rgba(255, 255, 255, 0.15)
       ),
       var(--habitat-image);
-
     background-size: cover;
     background-position: center;
     background-repeat: no-repeat;
-
     padding: 24px;
     box-sizing: border-box;
   }
@@ -1602,29 +3812,170 @@ export function calculateSolution(firstNumber, secondNumber) {
   .mission-content {
     position: relative;
     z-index: 1;
-
     max-width: 650px;
     margin: 20px auto;
     padding: 28px;
-
     background: rgba(255, 250, 235, 0.92);
     border: 2px solid rgba(125, 105, 75, 0.35);
     border-radius: 18px;
-
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+  }
 
-    .problem {
-      background: rgba(255, 255, 255, 0.75);
-      padding: 24px;
-      border-radius: 14px;
-      margin-top: 20px;
+  .problem {
+    background: rgba(255, 255, 255, 0.75);
+    padding: 24px;
+    border-radius: 14px;
+    margin-top: 20px;
+  }
+
+  .problem h2 {
+    font-size: 2.5rem;
+    text-align: center;
+    color: #55452f;
+  }
+
+  .problem input {
+    display: block;
+    font-size: 1.5rem;
+    padding: 8px;
+    margin: 10px 0;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .workshop-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: grid;
+    place-items: center;
+    padding: 20px;
+    background: rgba(35, 29, 23, 0.72);
+    box-sizing: border-box;
+  }
+
+  .workshop-window {
+    position: relative;
+    width: min(950px, 100%);
+    max-height: 90vh;
+    overflow-y: auto;
+    background: #fff9e9;
+    border: 5px solid #96734c;
+    border-radius: 18px;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+  }
+
+  .workshop-close {
+    position: sticky;
+    float: right;
+    top: 8px;
+    margin: 8px 8px -45px 0;
+    z-index: 2;
+    border: 0;
+    border-radius: 50%;
+    width: 38px;
+    height: 38px;
+    background: #96734c;
+    color: white;
+    font-size: 1.2rem;
+    cursor: pointer;
+  }
+
+  @media (max-width: 600px) {
+    .workshop-backdrop {
+      padding: 8px;
     }
 
-    .problem h2 {
-      font-size: 2.5rem;
-      text-align: center;
-      color: #55452f;
+    .workshop-window {
+      max-height: 95vh;
     }
+  }
+
+  .workshop-buttons {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 20px;
+  }
+
+  .workshop-button {
+    display: block;
+    width: 100%;
+    margin-top: 0;
+    padding: 14px;
+    border: 2px solid #a17b48;
+    border-radius: 12px;
+    background: #f4e4bd;
+    color: #55452f;
+    font-size: 1rem;
+    font-weight: bold;
+    cursor: pointer;
+  }
+
+  .workshop-button:hover {
+    background: #ead29c;
+  }
+
+  .chunking-button {
+    background: #e2ebd5;
+    border-color: #819568;
+  }
+
+  .chunking-button:hover {
+    background: #d1dfbd;
+  }
+
+  @media (max-width: 600px) {
+    .workshop-buttons {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  /* Shared button styling */
+  button {
+    font-family: inherit;
+    font-size: 1rem;
+    font-weight: 600;
+    padding: 10px 18px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition:
+      background-color 0.2s ease,
+      transform 0.15s ease,
+      box-shadow 0.15s ease;
+  }
+
+  .answer-controls {
+    width: 100%;
+    max-width: 380px;
+    margin: 0 auto;
+  }
+
+  .answer-controls label {
+    display: block;
+    text-align: center;
+    margin-bottom: 8px;
+  }
+
+  .answer-controls input {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    font-size: 1.5rem;
+    padding: 8px;
+    text-align: center;
+  }
+
+  .answer-controls .action-button {
+    display: block;
+    width: 100%;
+    margin-top: 12px;
+  }
+
+  /* Disabled buttons */
+  button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
   }
 </style>
 </file>
@@ -1658,6 +4009,7 @@ export function calculateSolution(firstNumber, secondNumber) {
         {#each rescuedCats as cat (cat.id)}
           <article class="cat">
             <CatPortrait {cat} />
+            <p>{cat.name}</p>
           </article>
         {/each}
       </div>
@@ -1690,12 +4042,8 @@ export function calculateSolution(firstNumber, secondNumber) {
     text-align: center;
   }
 
-  .cat h3 {
-    margin-bottom: 4px;
-  }
-
   .cat p {
-    margin: 4px 0;
+    margin-top: 8px;
   }
 </style>
 </file>
@@ -2015,6 +4363,7 @@ code {
   // Initialize the game when the app starts
   initializeGame();
 
+  /** @param {number} missionId */
   function beginMission(missionId) {
     startMission(missionId);
     currentScreen = "mission";

@@ -1,5 +1,6 @@
 import { missions } from "./missions.js";
 import { generateSubtractionProblem } from "../math/problem-generator.js";
+import { loadGame, saveGame, clearSave } from "../storage/save-manager.js";
 
 /*
 - [ ] Create the home screen and mission screen.
@@ -69,15 +70,53 @@ let firstMissionCompletion = $state(false);
 
 // ------------- Game functions ------------- //
 
+function saveProgress() {
+  saveGame({
+    numberFish,
+    rescuedCats,
+    availableMissions,
+    completedMissions,
+  });
+}
 export function initializeGame() {
-  //load or initialize player progress
-  numberFish = 0;
-  rescuedCats = {};
-  availableMissions = {
-    [missions[0].id]: true,
-  };
-  completedMissions = {};
+  // Load saved player progress
+  const savedProgress = loadGame();
 
+  if (savedProgress) {
+    numberFish = Number.isFinite(savedProgress.numberFish)
+      ? Math.max(0, savedProgress.numberFish)
+      : 0;
+
+    rescuedCats =
+      savedProgress.rescuedCats && typeof savedProgress.rescuedCats === "object"
+        ? savedProgress.rescuedCats
+        : {};
+
+    availableMissions =
+      savedProgress.availableMissions &&
+      typeof savedProgress.availableMissions === "object"
+        ? savedProgress.availableMissions
+        : { [missions[0].id]: true };
+
+    completedMissions =
+      savedProgress.completedMissions &&
+      typeof savedProgress.completedMissions === "object"
+        ? savedProgress.completedMissions
+        : {};
+  } else {
+    // Start a new game if no save exists
+    numberFish = 0;
+    rescuedCats = {};
+    availableMissions = {
+      [missions[0].id]: true,
+    };
+    completedMissions = {};
+
+    // Save the initial game
+    saveProgress();
+  }
+
+  // Always start at the home screen with no active mission
   currentMission = null;
   currentProblem = null;
   problemsCompleted = 0;
@@ -192,6 +231,7 @@ export function completeMission() {
   } else {
     numberFish += currentMission.fishRewardRepeat;
   }
+  saveProgress();
 }
 
 export function rescueCat(/** @type {Cat | null | undefined} */ cat) {
@@ -214,4 +254,12 @@ export function resetMission() {
   problemsCompleted = 0;
   missionComplete = false;
   firstMissionCompletion = false;
+}
+
+/**
+ * Reset all player progress and start a new game.
+ */
+export function resetGame() {
+  clearSave();
+  initializeGame();
 }
