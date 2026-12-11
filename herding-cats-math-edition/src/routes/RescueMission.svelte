@@ -7,30 +7,41 @@
 
   import RegroupingWorkshop from "../lib/components/RegroupingWorkshop.svelte";
   import ChunkingWorkshop from "../lib/components/ChunkingWorkshop.svelte";
-  import { missions } from "../lib/game/missions.js";
   import CatPortrait from "../lib/components/CatPortrait.svelte";
 
-  //props
+  // Props
+  /** @type {{ onReturnHome: () => void }} */
   let { onReturnHome } = $props();
 
-  //states
+  // State
   let game = $derived(getGameState());
   let answer = $state("");
+  /** @type {"regrouping" | "chunking" | null} */
   let activeWorkshop = $state(null);
 
+  /** @type {HTMLInputElement | undefined} */
   let answerInput = $state();
 
-  //buttons
-  let workshopButton = $state();
+  // Button references
+  /** @type {HTMLButtonElement | undefined} */
   let closeButton = $state();
+
+  /** @type {HTMLButtonElement | undefined} */
   let regroupingButton = $state();
+
+  /** @type {HTMLButtonElement | undefined} */
   let chunkingButton = $state();
+
+  /** @type {HTMLButtonElement | undefined} */
   let lastWorkshopButton = $state();
+
+  /** @type {HTMLButtonElement | undefined} */
   let returnHomeButton = $state();
 
-  //derived
+  // Derived values
   let isLastProblem = $derived(
-    game.problemsCompleted >= game.currentMission.problemCount - 1,
+    game.currentMission !== null &&
+      game.problemsCompleted >= game.currentMission.problemCount - 1,
   );
 
   let actionButtonLabel = $derived(
@@ -41,6 +52,7 @@
       : "Check Answer",
   );
 
+  // Focus management
   $effect(() => {
     game.currentProblem;
     answerInput?.focus();
@@ -58,6 +70,8 @@
     }
   });
 
+  // Answer submission
+  /** @param {SubmitEvent} event */
   function handleSubmit(event) {
     event.preventDefault();
 
@@ -77,6 +91,8 @@
     completeProblem();
   }
 
+  // Workshop controls
+  /** @param {"regrouping" | "chunking"} workshop */
   function openWorkshop(workshop) {
     lastWorkshopButton =
       workshop === "regrouping" ? regroupingButton : chunkingButton;
@@ -89,12 +105,22 @@
     lastWorkshopButton?.focus();
   }
 
+  /** @param {KeyboardEvent} event */
   function handleKey(event) {
     if (event.key === "Escape" && activeWorkshop) {
       closeWorkshop();
     }
   }
+
+  /** @param {MouseEvent} event */
+  function handleBackdropClick(event) {
+    if (event.target === event.currentTarget) {
+      closeWorkshop();
+    }
+  }
 </script>
+
+//RescueMission.svelte
 
 <svelte:head>
   <title>Rescue Mission</title>
@@ -121,7 +147,7 @@
       {/if}
     </header>
 
-    {#if game.missionComplete}
+    {#if game.missionComplete && game.currentMission}
       <div class="mission-complete">
         <h2>Mission Complete!</h2>
 
@@ -145,7 +171,7 @@
           Return Home
         </button>
       </div>
-    {:else if game.currentProblem}
+    {:else if game.currentProblem && game.currentMission}
       <div class="problem">
         <h2>
           {game.currentProblem.firstNumber} -
@@ -207,15 +233,11 @@
   </div>
 </section>
 
-{#if activeWorkshop}
+{#if activeWorkshop && game.currentProblem}
   <div
     class="workshop-backdrop"
     role="presentation"
-    onclick={(event) => {
-      if (event.target === event.currentTarget) {
-        closeWorkshop();
-      }
-    }}
+    onclick={handleBackdropClick}
   >
     <div
       class="workshop-window"

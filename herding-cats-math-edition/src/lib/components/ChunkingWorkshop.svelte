@@ -1,13 +1,40 @@
 <script>
   import { fly, scale } from "svelte/transition";
 
+  /**
+   * @typedef {Object} Chunk
+   * @property {number} id
+   * @property {number} value
+   *
+   * @typedef {Object} HistoryStep
+   * @property {number} id
+   * @property {number} amount
+   * @property {number} startingValue
+   * @property {number} result
+   */
+
+  /**
+   * @typedef {Object} Props
+   * @property {number} firstNumber
+   * @property {number} secondNumber
+   * @property {() => void} onReturnToProblem
+   */
+
+  /** @type {Props} */
   let { firstNumber, secondNumber, onReturnToProblem } = $props();
 
   // Chunking state
   let nextChunkId = 0;
+  /** @type {Chunk[]} */
   let chunks = $state([]);
+
+  /** @type {number} */
   let remaining = $state(0);
+
+  /** @type {HistoryStep[]} */
   let history = $state([]);
+
+  /** @type {number | null} */
   let selectedChunkId = $state(null);
   let splitAmount = $state("");
 
@@ -43,7 +70,7 @@
   );
 
   let previewRemainder = $derived(
-    previewValid ? selectedChunk.value - previewAmount : 0,
+    selectedChunk && previewValid ? selectedChunk.value - previewAmount : 0,
   );
 
   let isGoodChunkToSubtract = $derived(
@@ -53,6 +80,10 @@
   );
 
   // Initialize or reset the workshop
+  /**
+   * @param {number} start
+   * @param {number} subtract
+   */
   function resetWorkshop(start, subtract) {
     nextChunkId = 0;
 
@@ -77,6 +108,8 @@
   });
 
   // Select a chunk
+  // Select a chunk
+  /** @param {number} id */
   function selectChunk(id) {
     selectedChunkId = selectedChunkId === id ? null : id;
 
@@ -87,6 +120,12 @@
     }
 
     const chunk = chunks.find((item) => item.id === id);
+
+    // Make sure the chunk exists before using it.
+    if (!chunk) {
+      selectedChunkId = null;
+      return;
+    }
 
     const onesNeeded = remaining % 10;
 

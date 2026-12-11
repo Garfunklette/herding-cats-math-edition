@@ -10,11 +10,17 @@
   } = $props();
 
   let isLocked = $derived(
-    group.missions.every((mission) => !availableMissions[mission.id]),
+    group.missions.every(
+      /** @param {import("../game/missions.js").Mission} mission */
+      (mission) => !availableMissions[mission.id],
+    ),
   );
 
   let isCompleted = $derived(
-    group.missions.every((mission) => completedMissions[mission.id]),
+    group.missions.every(
+      /** @param {import("../game/missions.js").Mission} mission */
+      (mission) => completedMissions[mission.id],
+    ),
   );
 </script>
 

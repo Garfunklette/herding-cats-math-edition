@@ -68,7 +68,12 @@ describe("Subtraction Problem Generator", () => {
 
   it("rejects invalid regrouping modes", () => {
     expect(() =>
-      generateSubtractionProblem({ difficulty: 1, regrouping: "invalid" }),
-    ).toThrow();
+      generateSubtractionProblem({
+        difficulty: 1,
+        regrouping: /** @type {import("./difficulty.js").RegroupingMode} */ (
+          /** @type {unknown} */ ("invalid")
+        ),
+      }),
+    ).toThrow("Invalid regrouping mode.");
   });
 });

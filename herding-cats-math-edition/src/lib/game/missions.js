@@ -1,3 +1,5 @@
+//missions.js file
+
 import { cats } from "../collection/cats.js";
 import { habitats } from "../collection/habitats.js";
 
@@ -101,7 +103,13 @@ export const missions = [
 ];
 
 /** @type {{ habitat: Habitat, missions: Mission[] }[]} */
-export const missionGroups = habitats.map((habitat) => ({
-  habitat,
-  missions: missions.filter((mission) => mission.habitat.id === habitat.id),
-}));
+export const missionGroups = habitats.map(
+  /** @param {Habitat} habitat */
+  (habitat) => ({
+    habitat,
+    missions: missions.filter(
+      /** @param {Mission} mission */
+      (mission) => mission.habitat.id === habitat.id,
+    ),
+  }),
+);

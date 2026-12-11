@@ -1,3 +1,4 @@
+//game-state.svelte.js
 import { missions } from "./missions.js";
 import { generateSubtractionProblem } from "../math/problem-generator.js";
 import { loadGame, saveGame, clearSave } from "../storage/save-manager.js";
@@ -35,12 +36,7 @@ resetMission()	Clear active mission state
  * @typedef {import("../collection/cats.js").Cat} Cat
  */
 
-/**
- * @typedef {Object} SubtractionProblem
- * @property {number} firstNumber
- * @property {number} secondNumber
- * @property {number} answer
- */
+/** @typedef {import("../math/problem-generator.js").SubtractionProblem} SubtractionProblem */
 
 // persistent player progress
 let numberFish = $state(0);
@@ -127,6 +123,7 @@ export function initializeGame() {
 }
 
 export function startMission(/** @type {number} */ missionId) {
+  /** @type {Mission | undefined} */
   const mission = missions.find((m) => m.id === missionId);
 
   if (!mission) {

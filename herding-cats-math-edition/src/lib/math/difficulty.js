@@ -1,5 +1,20 @@
-//difficulty.js defines levels
+//difficulty.js
 
+/**
+ * @typedef {"never" | "always" | "mixed" | "standard" | "zero-ones"} RegroupingMode
+ *
+ * @typedef {Object} DifficultyLevel
+ * @property {string} name
+ * @property {RegroupingMode} regrouping
+ * @property {number} [minNumber]
+ * @property {number} [maxNumber]
+ * @property {number} [minMinuend]
+ * @property {number} [maxMinuend]
+ * @property {number} [minSubtrahend]
+ * @property {number} [maxSubtrahend]
+ */
+
+/** @type {Record<number, DifficultyLevel>} */
 export const DIFFICULTY_LEVELS = {
   1: {
     name: "Getting Comfortable",
