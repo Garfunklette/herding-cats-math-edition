@@ -8,21 +8,38 @@
   import RegroupingWorkshop from "../lib/components/RegroupingWorkshop.svelte";
   import ChunkingWorkshop from "../lib/components/ChunkingWorkshop.svelte";
   import { missions } from "../lib/game/missions.js";
+  import CatPortrait from "../lib/components/CatPortrait.svelte";
 
+  //props
+  let { onReturnHome } = $props();
+
+  //states
   let game = $derived(getGameState());
   let answer = $state("");
   let activeWorkshop = $state(null);
 
-  let { onReturnHome } = $props();
-
   let answerInput = $state();
+
+  //buttons
   let workshopButton = $state();
-
   let closeButton = $state();
-
   let regroupingButton = $state();
   let chunkingButton = $state();
   let lastWorkshopButton = $state();
+  let returnHomeButton = $state();
+
+  //derived
+  let isLastProblem = $derived(
+    game.problemsCompleted >= game.currentMission.problemCount - 1,
+  );
+
+  let actionButtonLabel = $derived(
+    game.answerCorrect
+      ? isLastProblem
+        ? "Complete Mission"
+        : "Next Problem"
+      : "Check Answer",
+  );
 
   $effect(() => {
     game.currentProblem;
@@ -35,6 +52,12 @@
     }
   });
 
+  $effect(() => {
+    if (game.missionComplete) {
+      returnHomeButton?.focus();
+    }
+  });
+
   function handleSubmit(event) {
     event.preventDefault();
 
@@ -42,6 +65,10 @@
       handleNextProblem();
     } else {
       submitAnswer(answer);
+
+      if (!game.answerCorrect) {
+        answerInput?.select();
+      }
     }
   }
 
@@ -98,6 +125,8 @@
       <div class="mission-complete">
         <h2>Mission Complete!</h2>
 
+        <CatPortrait cat={game.currentMission.cat} completion />
+
         {#if game.firstMissionCompletion}
           <p>You earned {game.currentMission.fishRewardFirst} fish!</p>
 
@@ -112,7 +141,9 @@
           <p>Your fish and rescued cats are safe in your sanctuary.</p>
         {/if}
 
-        <button onclick={onReturnHome}>Return Home</button>
+        <button bind:this={returnHomeButton} onclick={onReturnHome}>
+          Return Home
+        </button>
       </div>
     {:else if game.currentProblem}
       <div class="problem">
@@ -122,28 +153,28 @@
         </h2>
 
         <form onsubmit={handleSubmit}>
-          <label for="answer">Your answer:</label>
+          <div class="answer-controls">
+            <label for="answer">Your answer:</label>
 
-          <input
-            id="answer"
-            type="number"
-            bind:value={answer}
-            bind:this={answerInput}
-          />
+            <input
+              id="answer"
+              type="number"
+              bind:value={answer}
+              bind:this={answerInput}
+            />
 
-          <button type="submit">Check Answer</button>
+            <button
+              class="action-button"
+              type="submit"
+              disabled={!game.answerCorrect && answer === ""}
+            >
+              {actionButtonLabel}
+            </button>
+          </div>
         </form>
 
         {#if game.answerFeedback}
           <p>{game.answerFeedback}</p>
-        {/if}
-
-        {#if game.answerCorrect}
-          <button onclick={handleNextProblem}>
-            {game.problemsCompleted >= game.currentMission.problemCount - 1
-              ? "Complete Mission"
-              : "Next Problem"}
-          </button>
         {/if}
 
         <div class="workshop-buttons">
@@ -212,6 +243,7 @@
         <ChunkingWorkshop
           firstNumber={game.currentProblem.firstNumber}
           secondNumber={game.currentProblem.secondNumber}
+          onReturnToProblem={closeWorkshop}
         />
       {/if}
     </div>
@@ -354,5 +386,52 @@
     .workshop-buttons {
       grid-template-columns: 1fr;
     }
+  }
+
+  /* Shared button styling */
+  button {
+    font-family: inherit;
+    font-size: 1rem;
+    font-weight: 600;
+    padding: 10px 18px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition:
+      background-color 0.2s ease,
+      transform 0.15s ease,
+      box-shadow 0.15s ease;
+  }
+
+  .answer-controls {
+    width: 100%;
+    max-width: 380px;
+    margin: 0 auto;
+  }
+
+  .answer-controls label {
+    display: block;
+    text-align: center;
+    margin-bottom: 8px;
+  }
+
+  .answer-controls input {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    font-size: 1.5rem;
+    padding: 8px;
+    text-align: center;
+  }
+
+  .answer-controls .action-button {
+    display: block;
+    width: 100%;
+    margin-top: 12px;
+  }
+
+  /* Disabled buttons */
+  button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
   }
 </style>

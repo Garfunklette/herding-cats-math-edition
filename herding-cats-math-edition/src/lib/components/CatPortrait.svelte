@@ -1,7 +1,7 @@
 <script>
   import portraits from "../../assets/cat-portraits.png";
 
-  let { cat } = $props();
+  let { cat, completion = false } = $props();
 
   const positions = {
     1: "0% 0%",
@@ -16,12 +16,13 @@
 </script>
 
 <div
+  class:completion-portrait={completion}
   class="portrait"
   role="img"
   aria-label={cat.name}
   style="
-  background-image: url('{portraits}');
-  background-position: {positions[cat.id] ?? '0% 0%'};
+    background-image: url('{portraits}');
+    background-position: {positions[cat.id] ?? '0% 0%'};
   "
 ></div>
 
@@ -39,5 +40,12 @@
 
     border: 3px solid #d6c8a9;
     border-radius: 12px;
+  }
+
+  .completion-portrait {
+    max-width: 220px;
+    margin: 20px auto;
+    border-width: 4px;
+    border-radius: 18px;
   }
 </style>

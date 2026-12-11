@@ -44,6 +44,13 @@
     previewValid ? selectedChunk.value - previewAmount : 0,
   );
 
+  let isGoodChunkToSubtract = $derived(
+    (selectedChunk !== null &&
+      selectedChunk.value <= remaining &&
+      selectedChunk.value < 10) ||
+      selectedChunk.value % 10 === 0,
+  );
+
   // Initialize or reset the workshop
   function resetWorkshop(start, subtract) {
     nextChunkId = 0;
@@ -80,9 +87,9 @@
 
     const chunk = chunks.find((item) => item.id === id);
 
-    const tens = Math.floor(chunk.value / 10) * 10;
+    const onesNeeded = remaining % 10;
 
-    splitAmount = String(1);
+    splitAmount = onesNeeded > 0 ? String(onesNeeded) : "";
 
     feedback = `You selected ${chunk.value}. How would you like to break it apart?`;
   }
@@ -167,15 +174,17 @@
 
   // Check the learner's answer
   function checkAnswer() {
-    if (!isComplete || answer === "" || answer === null) return;
+    if (answer === "" || answer === null) {
+      feedback = "Enter your answer first.";
+      return;
+    }
 
-    if (Number(answer) === expectedAnswer) {
+    if (Number(answer) === firstNumber - secondNumber) {
       feedback = "That's right! You solved it!";
     } else {
       feedback = "Not quite. Check your calculations and try again.";
     }
   }
-
   // Restart
   function reset() {
     resetWorkshop(firstNumber, secondNumber);
@@ -192,25 +201,6 @@
     {feedback}
   </div>
 
-  <!-- COMPLETION ACTIONS -->
-  {#if isComplete}
-    <div class="completion-actions">
-      <button class="secondary" onclick={reset}> Start again </button>
-
-      <button class="action-button" onclick={onReturnToProblem}>
-        Return to problem
-      </button>
-
-      <button
-        class="action-button"
-        onclick={checkAnswer}
-        disabled={answer === "" || answer === null}
-      >
-        Check my answer
-      </button>
-    </div>
-  {/if}
-
   <div class="workshop-layout">
     <div class="block-workshop">
       <!-- PROBLEM AND ANSWER -->
@@ -219,7 +209,6 @@
 
         <div class="answer-entry">
           <label for="chunking-answer">My answer:</label>
-
           <input
             id="chunking-answer"
             type="number"
@@ -230,258 +219,279 @@
           />
         </div>
 
-        <!-- WORKSHOP ROWS -->
-        <div class="workshop-rows">
-          <!-- ROW 1: REMAINING NUMBER AND CHUNK ACTIONS -->
-          <div class="workshop-row">
-            <div class="working-area">
-              <div class="remaining-area">
-                <span class="section-label">Number remaining</span>
-                <strong class="remaining-number">{remaining}</strong>
-              </div>
+        <button
+          class="action-button"
+          onclick={checkAnswer}
+          disabled={answer === "" || answer === null}
+        >
+          Check answer
+        </button>
 
-              <div class="chunks-area">
-                <h2>Your subtraction chunks</h2>
+        {#if isComplete}
+          <button class="action-button" onclick={onReturnToProblem}>
+            Return to problem
+          </button>
 
-                <div class="chunks">
-                  {#each chunks as chunk (chunk.id)}
-                    <button
-                      class="chunk"
-                      class:selected={selectedChunkId === chunk.id}
-                      onclick={() => selectChunk(chunk.id)}
-                      aria-pressed={selectedChunkId === chunk.id}
-                      aria-label={`Select chunk ${chunk.value}`}
-                    >
-                      {chunk.value}
-                    </button>
-                  {:else}
-                    <span class="empty-message">All chunks subtracted!</span>
-                  {/each}
+          <button class="secondary" onclick={reset}> Start again </button>
+        {/if}
+      </div>
 
-                  {#if selectedChunk && previewValid}
-                    <button class="chunk preview-chunk" disabled>
-                      {previewAmount}
-                    </button>
+      <!-- WORKSHOP ROWS -->
+      <div class="workshop-rows">
+        <!-- ROW 1: REMAINING NUMBER AND CHUNK ACTIONS -->
+        <div class="workshop-row">
+          <div class="working-area">
+            <div class="chunks-area">
+              <h2>Your subtraction chunks</h2>
 
-                    <span class="preview-plus">+</span>
+              <div class="chunks">
+                {#each chunks as chunk (chunk.id)}
+                  <button
+                    class="chunk"
+                    class:selected={selectedChunkId === chunk.id}
+                    onclick={() => selectChunk(chunk.id)}
+                    aria-pressed={selectedChunkId === chunk.id}
+                    aria-label={`Select chunk ${chunk.value}`}
+                  >
+                    {chunk.value}
+                  </button>
+                {:else}
+                  <span class="empty-message">All chunks subtracted!</span>
+                {/each}
 
-                    <button class="chunk preview-chunk" disabled>
-                      {previewRemainder}
-                    </button>
-                  {/if}
-
-                  <p class="chunk-instruction">
-                    {#if isComplete}
-                      All your chunks have been subtracted!
-                    {:else if selectedChunk}
-                      You selected {selectedChunk.value}.
-                    {:else}
-                      Select a chunk to split it or subtract it.
-                    {/if}
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <!-- CHUNK ACTION PANEL: SIBLING OF WORKING-AREA -->
-            <aside class="action-panel">
-              <div class="value-card">
-                <span>Remaining</span>
-                <strong>{remaining}</strong>
-              </div>
-
-              <h3>Chunk actions</h3>
-
-              {#if selectedChunk}
-                <div class="selected-label">
-                  Selected: <strong>{selectedChunk.value}</strong>
-                </div>
-
-                <button
-                  class="action-button"
-                  class:action-ready={true}
-                  onclick={subtractChunk}
-                >
-                  Subtract {selectedChunk.value}
-                </button>
-
-                {#if selectedChunk.value >= 2}
-                  <div class="split-area">
-                    <label for="split-amount">Split into two chunks</label>
-
-                    <input
-                      id="split-amount"
-                      type="number"
-                      min="1"
-                      max={selectedChunk.value - 1}
-                      bind:value={splitAmount}
-                    />
-
-                    <button class="action-button" onclick={splitChunk}>
-                      Split
-                    </button>
-
-                    {#if selectedChunk.value >= 10 && selectedChunk.value % 10 !== 0}
-                      <button class="secondary" onclick={splitTensAndOnes}>
-                        Split into tens and ones
-                      </button>
-                    {/if}
-                  </div>
+                {#if selectedChunk && previewValid}
+                  <button class="chunk preview-chunk" disabled>
+                    {previewAmount}
+                  </button>
+                  <span class="preview-plus">+</span>
+                  <button class="chunk preview-chunk" disabled>
+                    {previewRemainder}
+                  </button>
                 {/if}
-              {:else}
-                <p class="empty-message">Select a chunk to get started.</p>
-              {/if}
-            </aside>
-
-            <!-- ROW 2: SUBTRACTION HISTORY -->
-            <div class="workshop-row">
-              <div class="calculation-area">
-                <h2>Subtraction steps</h2>
-
-                <div class="calculation-list">
-                  {#if history.length === 0}
-                    <span class="empty-message">
-                      Your subtraction steps will appear here.
-                    </span>
-                  {:else}
-                    {#each history as step, index (step.id)}
-                      <div class="calculation-step">
-                        <span>
-                          {step.startingValue} − {step.amount}
-                        </span>
-                        <strong>= {step.result}</strong>
-                      </div>
-                    {/each}
-                  {/if}
-                </div>
               </div>
 
-              <aside class="action-panel">
-                <div class="value-card">
-                  <span>Total subtracted</span>
-                  <strong>{totalSubtracted}</strong>
-                </div>
-
-                <div class="value-card">
-                  <span>Left to subtract</span>
-                  <strong>{remaining - expectedAnswer}</strong>
-                </div>
-              </aside>
+              <p class="chunk-instruction">
+                {#if isComplete}
+                  All your chunks have been subtracted!
+                {:else if selectedChunk}
+                  You selected {selectedChunk.value}.
+                {:else}
+                  Select a chunk to split it or subtract it.
+                {/if}
+              </p>
             </div>
           </div>
 
-          <!-- MATH JOURNAL -->
-          <aside class="math-journal" class:collapsed={!showMathJournal}>
-            <button
-              class="journal-toggle"
-              onclick={() => (showMathJournal = !showMathJournal)}
-              aria-expanded={showMathJournal}
-            >
-              <span>Math Journal</span>
-              <span>{showMathJournal ? "▲" : "▼"}</span>
-            </button>
+          <!-- CHUNK ACTION PANEL -->
+          <aside class="action-panel">
+            <div class="value-card">
+              <span>Remaining</span>
+              <strong>{remaining}</strong>
+            </div>
 
-            {#if showMathJournal}
-              <p>
-                Original equation: {firstNumber} − {secondNumber} = ?
-              </p>
+            <h3>Chunk actions</h3>
 
-              <p class="journal-subtitle">
-                Watch how we break apart and subtract the chunks.
-              </p>
-
-              <div class="journal-step" class:active={history.length === 0}>
-                <span class="step-number">1</span>
-                <div>
-                  <strong>Start with the number</strong>
-                  <p>{firstNumber}</p>
-                  <small>We need to subtract {secondNumber}.</small>
-                </div>
+            {#if selectedChunk}
+              <div class="selected-label">
+                Selected: <strong>{selectedChunk.value}</strong>
               </div>
 
-              {#if history.length > 0}
-                {#each history as step, index (step.id)}
-                  <div class="journal-step active">
-                    <span class="step-number">{index + 2}</span>
-                    <div>
-                      <strong>Subtract {step.amount}</strong>
-                      <p>
-                        {step.startingValue} − {step.amount} = {step.result}
-                      </p>
-                    </div>
-                  </div>
-                {/each}
-              {:else}
-                <div class="journal-step pending">
-                  <span class="step-number">2</span>
-                  <div>
-                    <strong>Break apart</strong>
-                    <p>Split {secondNumber} into smaller chunks.</p>
-                  </div>
-                </div>
+              <button
+                class:good-chunk={isGoodChunkToSubtract}
+                class:discouraged-chunk={!isGoodChunkToSubtract}
+                onclick={subtractChunk}
+              >
+                Subtract chunk
+              </button>
+
+              {#if selectedChunk.value >= 10 && selectedChunk.value % 10 !== 0}
+                <button class="secondary" onclick={splitTensAndOnes}>
+                  Split into tens and ones
+                </button>
               {/if}
 
-              {#if isComplete}
-                <div class="journal-answer">
-                  <span>Your answer</span>
-                  <strong>{remaining}</strong>
+              {#if selectedChunk.value >= 2}
+                <div class="split-area">
+                  <label for="split-amount">Split into two chunks</label>
+
+                  <input
+                    id="split-amount"
+                    type="number"
+                    min="1"
+                    max={selectedChunk.value - 1}
+                    bind:value={splitAmount}
+                  />
+
+                  <button class="action-button" onclick={splitChunk}>
+                    Split
+                  </button>
                 </div>
               {/if}
+            {:else}
+              <p class="empty-message">Select a chunk to get started.</p>
             {/if}
           </aside>
+        </div>
+        <!-- END ROW 1 -->
 
-          <!-- HELP ACTIONS -->
-          <div class="help-actions">
-            <button class="secondary" onclick={() => (showHint = !showHint)}>
-              {showHint ? "Hide hint" : "Show hint"}
-            </button>
+        <!-- ROW 2: SUBTRACTION HISTORY -->
+        <div class="workshop-row">
+          <div class="calculation-area">
+            <h2>Subtraction steps</h2>
 
-            <button
-              class="secondary"
-              onclick={() => (showWorkedExample = !showWorkedExample)}
-            >
-              {showWorkedExample ? "Hide example" : "Worked example"}
-            </button>
+            <div class="calculation-list">
+              {#if history.length === 0}
+                <span class="empty-message">
+                  Your subtraction steps will appear here.
+                </span>
+              {:else}
+                {#each history as step, index (step.id)}
+                  <div class="calculation-step">
+                    <span>
+                      {step.startingValue} − {step.amount}
 
-            <button class="secondary" onclick={reset}> Start again </button>
+                      <strong>= {step.result}</strong>
+                    </span>
+                  </div>
+                {/each}
+              {/if}
+            </div>
           </div>
 
-          {#if showHint}
-            <aside class="help-panel">
-              <h3>Hint</h3>
+          <aside class="action-panel">
+            <div class="value-card">
+              <span>Total subtracted</span>
+              <strong>{totalSubtracted}</strong>
+            </div>
 
-              {#if isComplete}
-                You subtracted all the chunks! Your answer is {remaining}.
-              {:else if selectedChunk}
-                You can subtract {selectedChunk.value} now, or break it into smaller
-                chunks first.
-              {:else}
-                Think about breaking {secondNumber} into tens and ones, or other
-                manageable numbers. Select a chunk to get started.
-              {/if}
-            </aside>
-          {/if}
-
-          {#if showWorkedExample}
-            <aside class="help-panel">
-              <h3>Worked example: {firstNumber} − {secondNumber}</h3>
-
-              <ol>
-                <li>Start with {firstNumber}.</li>
-                <li>Break {secondNumber} into smaller chunks.</li>
-                <li>Subtract one chunk at a time.</li>
-                <li>Keep track of the amount remaining.</li>
-                <li>Answer: {expectedAnswer}.</li>
-              </ol>
-            </aside>
-          {/if}
+            <div class="value-card">
+              <span>Left to subtract</span>
+              <strong>{remaining - expectedAnswer}</strong>
+            </div>
+          </aside>
         </div>
+        <!-- END ROW 2 -->
+
+        <!-- MATH JOURNAL -->
+        <aside class="math-journal" class:collapsed={!showMathJournal}>
+          <button
+            class="journal-toggle"
+            onclick={() => (showMathJournal = !showMathJournal)}
+            aria-expanded={showMathJournal}
+          >
+            <span>Math Journal</span>
+            <span>{showMathJournal ? "▲" : "▼"}</span>
+          </button>
+
+          {#if showMathJournal}
+            <p>
+              Original equation: {firstNumber} − {secondNumber} = ?
+            </p>
+
+            <p class="journal-subtitle">
+              Watch how we break apart and subtract the chunks.
+            </p>
+
+            <div class="journal-step" class:active={history.length === 0}>
+              <span class="step-number">1</span>
+              <div>
+                <strong>Start with the number</strong>
+                <p>{firstNumber}</p>
+                <small>We need to subtract {secondNumber}.</small>
+              </div>
+            </div>
+
+            {#if history.length > 0}
+              {#each history as step, index (step.id)}
+                <div class="journal-step active">
+                  <span class="step-number">{index + 2}</span>
+                  <div>
+                    <strong>Subtract {step.amount}</strong>
+                    <p>
+                      {step.startingValue} − {step.amount} = {step.result}
+                    </p>
+                  </div>
+                </div>
+              {/each}
+            {:else}
+              <div class="journal-step pending">
+                <span class="step-number">2</span>
+                <div>
+                  <strong>Break apart</strong>
+                  <p>Split {secondNumber} into smaller chunks.</p>
+                </div>
+              </div>
+            {/if}
+
+            {#if isComplete}
+              <div class="journal-answer">
+                <span>Your answer</span>
+                <strong>{remaining}</strong>
+              </div>
+            {/if}
+          {/if}
+        </aside>
+
+        <!-- HELP ACTIONS -->
+        <div class="help-actions">
+          <button class="secondary" onclick={() => (showHint = !showHint)}>
+            {showHint ? "Hide hint" : "Show hint"}
+          </button>
+
+          <button
+            class="secondary"
+            onclick={() => (showWorkedExample = !showWorkedExample)}
+          >
+            {showWorkedExample ? "Hide example" : "Worked example"}
+          </button>
+
+          <button class="secondary" onclick={reset}>Start again</button>
+        </div>
+
+        {#if showHint}
+          <aside class="help-panel">
+            <h3>Hint</h3>
+
+            {#if isComplete}
+              You subtracted all the chunks! Your answer is {remaining}.
+            {:else if selectedChunk}
+              You can subtract {selectedChunk.value} now, or break it into smaller
+              chunks first.
+            {:else}
+              Think about breaking {secondNumber} into tens and ones, or other manageable
+              numbers. Select a chunk to get started.
+            {/if}
+          </aside>
+        {/if}
+
+        {#if showWorkedExample}
+          <aside class="help-panel">
+            <h3>Worked example: {firstNumber} − {secondNumber}</h3>
+
+            <ol>
+              <li>Start with {firstNumber}.</li>
+              <li>Break {secondNumber} into smaller chunks.</li>
+              <li>Subtract one chunk at a time.</li>
+              <li>Keep track of the amount remaining.</li>
+              <li>Answer: {expectedAnswer}.</li>
+            </ol>
+          </aside>
+        {/if}
       </div>
+      <!-- END WORKSHOP ROWS -->
     </div>
+    <!-- END BLOCK WORKSHOP -->
   </div>
+  <!-- END WORKSHOP LAYOUT -->
 </section>
 
 <style>
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
   .workshop {
     max-width: 1050px;
     margin: 0 auto;
@@ -515,11 +525,10 @@
 
   .problem-heading {
     display: flex;
-    justify-content: space-between;
     align-items: center;
-    gap: 0.5rem;
     flex-wrap: wrap;
-    margin-bottom: 0.75rem;
+    gap: 0.75rem;
+    padding: 0.5rem 0;
   }
 
   .problem-heading > strong {
@@ -537,14 +546,11 @@
     font-weight: 600;
   }
 
-  .answer-entry input {
-    width: 85px;
-    min-height: 42px;
-    padding: 0.4rem;
-    border: 2px solid #93c5fd;
-    border-radius: 8px;
-    font-size: 1.2rem;
-    text-align: center;
+  .answer-entry {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-left: auto;
   }
 
   .workshop-rows {
@@ -571,28 +577,6 @@
     border-radius: 12px;
   }
 
-  .remaining-area {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.75rem;
-    background: #eff6ff;
-    border: 2px solid #93c5fd;
-    border-radius: 10px;
-  }
-
-  .remaining-number {
-    font-size: 1.8rem;
-    color: #2563eb;
-  }
-
-  .section-label {
-    color: #64748b;
-    font-size: 0.85rem;
-    font-weight: 600;
-  }
-
   .chunks-area,
   .calculation-area {
     min-width: 0;
@@ -614,8 +598,9 @@
     align-items: center;
     align-content: flex-start;
     gap: 0.5rem;
-    height: 130px;
     overflow-y: auto;
+    padding: 0.5rem;
+    box-sizing: border-box;
   }
 
   .chunk {
@@ -723,10 +708,6 @@
     background: #cbd5e1;
     color: #64748b;
     opacity: 1;
-  }
-
-  .action-panel .action-button.action-ready {
-    background: #2563eb;
   }
 
   .secondary {
@@ -898,24 +879,6 @@
     border-radius: 10px;
   }
 
-  .completion-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
-    gap: 0.75rem;
-    margin: 0.75rem 0;
-    padding: 0.75rem;
-    background: #dcfce7;
-    border: 1px solid #86efac;
-    border-radius: 12px;
-  }
-
-  .completion-actions button {
-    flex: 1 1 160px;
-    min-width: 140px;
-  }
-
   @media (max-width: 650px) {
     .workshop-row {
       grid-template-columns: minmax(0, 1fr);
@@ -932,16 +895,6 @@
 
     .value-card {
       grid-column: 1 / -1;
-    }
-  }
-
-  @media (max-width: 450px) {
-    .completion-actions {
-      flex-direction: column;
-    }
-
-    .completion-actions button {
-      width: 100%;
     }
   }
 
@@ -973,10 +926,6 @@
       padding: 0.5rem;
     }
 
-    .chunks {
-      min-height: 50px;
-    }
-
     .action-panel {
       padding: 0.5rem;
       gap: 0.4rem;
@@ -1004,15 +953,41 @@
       padding: 0.5rem 0.7rem;
     }
   }
+
   .preview-chunk:disabled {
-    opacity: 0.5;
+    opacity: 0.65;
     box-shadow: 0 3px 8px rgb(37 99 235 / 35%);
     cursor: default;
+    background: #dbeafe;
+    color: #1e40af;
   }
 
   .preview-plus {
     color: #64748b;
     font-weight: bold;
     font-size: 1.1rem;
+  }
+
+  .action-panel input {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  .good-chunk {
+    background: #2563eb;
+    color: white;
+    border-color: #1d4ed8;
+  }
+
+  .discouraged-chunk {
+    background: #e5e7eb;
+    color: #6b7280;
+    border-color: #d1d5db;
+  }
+
+  .discouraged-chunk:hover:not(:disabled) {
+    background: #c4c7ce;
   }
 </style>

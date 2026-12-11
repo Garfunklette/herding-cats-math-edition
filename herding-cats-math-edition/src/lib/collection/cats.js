@@ -1,3 +1,5 @@
+//cats.js
+
 /**
  * @typedef {Object} Cat
  * @property {number} id

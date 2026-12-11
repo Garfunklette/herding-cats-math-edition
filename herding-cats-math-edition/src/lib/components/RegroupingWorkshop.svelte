@@ -45,16 +45,16 @@
   let answerFeedback = $state("");
 
   function checkAnswer() {
-    if (!complete || answer === "" || answer === null) return;
+    if (answer === "" || answer === null) {
+      answerFeedback = "Enter your answer first.";
+      return;
+    }
 
     if (Number(answer) === firstNumber - secondNumber) {
       answerFeedback = "That's right! You solved it!";
     } else {
-      answerFeedback =
-        "Not quite. Take another look at your blocks and try again.";
+      answerFeedback = "Not quite. Check your calculations and try again.";
     }
-
-    feedback = answerFeedback;
   }
 
   // Derived values
@@ -176,37 +176,15 @@
     <h1>Regrouping Workshop</h1>
   </header>
 
-  <!-- TOP: INSTRUCTIONS-->
+  <!-- TOP: INSTRUCTIONS -->
   <div class="feedback" aria-live="polite">
     {answerFeedback || feedback}
   </div>
 
-  <div style="font-size: 0.8rem; color: #666;">
-    Ones: {String(onesSubtracted)} | Tens: {String(tensSubtracted)} | Complete: {String(
-      complete,
-    )} | Working value: {currentNumber}
-  </div>
-
-  {#if complete}
-    <div class="completion-actions">
-      <button class="secondary" onclick={reset}> Start again </button>
-
-      <button class="action-button" onclick={onReturnToProblem}>
-        Return to problem
-      </button>
-      <button
-        class="action-button"
-        onclick={checkAnswer}
-        disabled={answer === "" || answer === null}
-      >
-        Check my answer
-      </button>
-    </div>
-  {/if}
-
   <div class="workshop-layout">
     <!-- LEFT: BLOCK WORKSHOP -->
     <div class="block-workshop">
+      <!-- PROBLEM AND ANSWER -->
       <div class="problem-heading">
         <strong>{firstNumber} − {secondNumber} = ?</strong>
 
@@ -222,6 +200,22 @@
             aria-label="Enter your answer"
           />
         </div>
+
+        <button
+          class="action-button"
+          onclick={checkAnswer}
+          disabled={answer === "" || answer === null}
+        >
+          Check answer
+        </button>
+
+        {#if complete}
+          <button class="action-button" onclick={onReturnToProblem}>
+            Return to problem
+          </button>
+
+          <button class="secondary" onclick={reset}> Start again </button>
+        {/if}
       </div>
       <div class="workshop-rows">
         <!-- ROW 1: WORKING BLOCKS AND ACTIONS -->
@@ -1313,16 +1307,22 @@
     text-align: center;
   }
 
-  .completion-actions {
-    flex-wrap: wrap;
-    align-items: center;
-  }
-
-  .completion-actions button {
-    flex: 1 1 160px;
-  }
-
   .feedback {
     min-height: 1.5rem;
+  }
+
+  .problem-heading {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    padding: 0.5rem 0;
+  }
+
+  .answer-entry {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-left: auto;
   }
 </style>

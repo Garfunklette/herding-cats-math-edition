@@ -33,7 +33,7 @@ export const missions = [
     cat: cats[1],
     fishRewardFirst: 5,
     fishRewardRepeat: 1,
-    problemCount: 5,
+    problemCount: 3,
   },
   {
     id: 3,
