@@ -127,7 +127,6 @@ export function initializeGame() {
 }
 
 export function startMission(/** @type {number} */ missionId) {
-  //open the mission screen
   const mission = missions.find((m) => m.id === missionId);
 
   if (!mission) {
@@ -138,7 +137,6 @@ export function startMission(/** @type {number} */ missionId) {
     throw new Error(`Mission ${missionId} is locked`);
   }
 
-  //get the problem from the problem generator
   resetMission();
 
   currentMission = mission;
@@ -146,8 +144,12 @@ export function startMission(/** @type {number} */ missionId) {
 }
 
 export function generateProblem() {
+  if (!currentMission) {
+    throw new Error("Cannot generate a problem without an active mission.");
+  }
+
   return generateSubtractionProblem({
-    regrouping: "required",
+    difficulty: currentMission.difficulty,
   });
 }
 

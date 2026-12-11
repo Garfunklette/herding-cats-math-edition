@@ -13,6 +13,7 @@ import { habitats } from "../collection/habitats.js";
  * @property {number} fishRewardFirst
  * @property {number} fishRewardRepeat
  * @property {number} problemCount
+ * @property {number} difficulty
  */
 
 /** @type {Mission[]} */
@@ -24,7 +25,8 @@ export const missions = [
     cat: cats[0],
     fishRewardFirst: 5,
     fishRewardRepeat: 1,
-    problemCount: 1,
+    problemCount: 3,
+    difficulty: 1,
   },
   {
     id: 2,
@@ -33,7 +35,8 @@ export const missions = [
     cat: cats[1],
     fishRewardFirst: 5,
     fishRewardRepeat: 1,
-    problemCount: 3,
+    problemCount: 5,
+    difficulty: 1,
   },
   {
     id: 3,
@@ -43,6 +46,7 @@ export const missions = [
     fishRewardFirst: 5,
     fishRewardRepeat: 1,
     problemCount: 5,
+    difficulty: 2,
   },
   {
     id: 4,
@@ -52,6 +56,7 @@ export const missions = [
     fishRewardFirst: 5,
     fishRewardRepeat: 1,
     problemCount: 5,
+    difficulty: 2,
   },
   {
     id: 5,
@@ -60,7 +65,8 @@ export const missions = [
     cat: cats[4],
     fishRewardFirst: 5,
     fishRewardRepeat: 1,
-    problemCount: 5,
+    problemCount: 7,
+    difficulty: 3,
   },
   {
     id: 6,
@@ -69,7 +75,8 @@ export const missions = [
     cat: cats[5],
     fishRewardFirst: 5,
     fishRewardRepeat: 1,
-    problemCount: 5,
+    problemCount: 7,
+    difficulty: 3,
   },
   {
     id: 7,
@@ -78,7 +85,8 @@ export const missions = [
     cat: cats[6],
     fishRewardFirst: 5,
     fishRewardRepeat: 1,
-    problemCount: 5,
+    problemCount: 8,
+    difficulty: 4,
   },
   {
     id: 8,
@@ -87,7 +95,8 @@ export const missions = [
     cat: cats[7],
     fishRewardFirst: 5,
     fishRewardRepeat: 1,
-    problemCount: 5,
+    problemCount: 8,
+    difficulty: 4,
   },
 ];
 
