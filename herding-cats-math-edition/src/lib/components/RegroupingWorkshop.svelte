@@ -1,19 +1,33 @@
 <script>
   import { scale, fly } from "svelte/transition";
 
+  /**
+   * @typedef {Object} Block
+   * @property {number} id
+   *
+   * @typedef {Object} Props
+   * @property {number} firstNumber
+   * @property {number} secondNumber
+   * @property {() => void} onReturnToProblem
+   */
+
+  /** @type {Props} */
   let { firstNumber, secondNumber, onReturnToProblem } = $props();
 
-  // Place values
-  const startTens = Math.floor(firstNumber / 10);
-  const startOnes = firstNumber % 10;
-  const subtractTens = Math.floor(secondNumber / 10);
-  const subtractOnes = secondNumber % 10;
+  // Place values — update automatically when a new problem loads.
+  let startTens = $derived(Math.floor(firstNumber / 10));
+  let startOnes = $derived(firstNumber % 10);
+  let subtractTens = $derived(Math.floor(secondNumber / 10));
+  let subtractOnes = $derived(secondNumber % 10);
 
-  const requiresRegrouping = startOnes < subtractOnes;
+  let requiresRegrouping = $derived(startOnes < subtractOnes);
 
-  // Give every block a unique identity
+  // Give every block a unique identity.
   let nextBlockId = 0;
 
+  /** @param {number} count
+   * @returns {Block[]}
+   */
   function createBlocks(count) {
     return Array.from({ length: count }, () => ({
       id: nextBlockId++,
@@ -21,15 +35,23 @@
   }
 
   // Working blocks
-  let tensBlocks = $state(createBlocks(startTens));
-  let onesBlocks = $state(createBlocks(startOnes));
+  /** @type {Block[]} */
+  let tensBlocks = $state([]);
 
-  //completed target blocks
+  /** @type {Block[]} */
+  let onesBlocks = $state([]);
+
+  // Completed target blocks
+  /** @type {Block[]} */
   let completedTargetTens = $state([]);
+
+  /** @type {Block[]} */
   let completedTargetOnes = $state([]);
 
   // Interaction state
+  /** @type {number | null} */
   let selectedRodId = $state(null);
+
   let exchanged = $state(false);
   let onesSubtracted = $state(false);
   let tensSubtracted = $state(false);
@@ -43,19 +65,6 @@
 
   let answer = $state("");
   let answerFeedback = $state("");
-
-  function checkAnswer() {
-    if (answer === "" || answer === null) {
-      answerFeedback = "Enter your answer first.";
-      return;
-    }
-
-    if (Number(answer) === firstNumber - secondNumber) {
-      answerFeedback = "That's right! You solved it!";
-    } else {
-      answerFeedback = "Not quite. Check your calculations and try again.";
-    }
-  }
 
   // Derived values
   let tens = $derived(tensBlocks.length);
@@ -84,6 +93,7 @@
   );
 
   // Select a ten rod that is NOT marked for subtraction
+  /** @param {number} id */
   function selectRod(id) {
     if (!canExchange) return;
 
@@ -145,6 +155,20 @@
     feedback = "You filled both targets! Great work!";
   }
 
+  // Check the learner's answer
+  function checkAnswer() {
+    if (answer === "") return;
+
+    const correctAnswer = firstNumber - secondNumber;
+    const submittedAnswer = Number(answer);
+
+    if (submittedAnswer === correctAnswer) {
+      answerFeedback = "Correct! You solved it! Great work! 🐱";
+    } else {
+      answerFeedback = "Not quite! Let's look at our tens and ones again.";
+    }
+  }
+
   // Reset everything
   function reset() {
     nextBlockId = 0;
@@ -169,6 +193,11 @@
     answer = "";
     answerFeedback = "";
   }
+
+  // Reset when a different problem is loaded.
+  $effect(() => {
+    reset();
+  });
 </script>
 
 <section class="workshop">
