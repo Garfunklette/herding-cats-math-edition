@@ -5,7 +5,7 @@
     getGameState,
     submitAnswer,
     completeProblem,
-  } from "../lib/game/game-state.svelte.js";
+  } from "../lib/game/game-state.js";
 
   import RegroupingWorkshop from "../lib/components/RegroupingWorkshop.svelte";
   import ChunkingWorkshop from "../lib/components/ChunkingWorkshop.svelte";

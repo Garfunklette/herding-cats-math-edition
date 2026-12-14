@@ -1,5 +1,5 @@
 <script>
-  import { getGameState } from "../lib/game/game-state.svelte.js";
+  import { getGameState } from "../lib/game/game-state.js";
   import CatPortrait from "../lib/components/CatPortrait.svelte";
 
   let game = $derived(getGameState());

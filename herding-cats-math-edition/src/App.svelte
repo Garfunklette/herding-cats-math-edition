@@ -3,10 +3,7 @@
   import Home from "./routes/Home.svelte";
   import Sanctuary from "./routes/Sanctuary.svelte";
 
-  import {
-    startMission,
-    initializeGame,
-  } from "./lib/game/game-state.svelte.js";
+  import { startMission, initializeGame } from "./lib/game/game-state.js";
 
   let currentScreen = $state("home");
 

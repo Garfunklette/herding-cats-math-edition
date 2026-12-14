@@ -1,4 +1,4 @@
-//game-state.svelte.js
+//game-state.js
 import { missions } from "./missions.js";
 import { generateSubtractionProblem } from "../math/problem-generator.js";
 import { loadGame, saveGame, clearSave } from "../storage/save-manager.js";

@@ -1,7 +1,7 @@
 <script>
   import MissionCard from "../lib/components/MissionCard.svelte";
   import { missionGroups } from "../lib/game/missions.js";
-  import { getGameState, resetGame } from "../lib/game/game-state.svelte.js";
+  import { getGameState, resetGame } from "../lib/game/game-state.js";
 
   let { onStartMission, onOpenSanctuary } = $props();
 
