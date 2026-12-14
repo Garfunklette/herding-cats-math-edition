@@ -1,43 +1,108 @@
-# Svelte + Vite
+# Herding Cats: Math Edition
 
-This template should help get you started developing with Svelte in Vite.
+A browser-based math learning game built with Svelte and Vite.
 
-## Recommended IDE Setup
+Herding Cats uses visual learning, interactive math activities, and a whimsical cat-rescue theme to help young learners develop mathematical understanding and confidence.
 
-[VS Code](https://code.visualstudio.com/) + [Svelte](https://marketplace.visualstudio.com/items?itemName=svelte.svelte-vscode).
+## Project Goals
 
-## Need an official Svelte framework?
+- Teach mathematical concepts through interactive visual representations.
+- Support adaptive learning and gradual difficulty progression.
+- Encourage exploration without timers, streaks, or punitive feedback.
+- Provide optional hints and worked examples.
+- Make math practice engaging through cat collection, rescue missions, and sanctuary development.
 
-Check out [SvelteKit](https://github.com/sveltejs/kit#readme), which is also powered by Vite. Deploy anywhere with its serverless-first approach and adapt to various platforms, with out of the box support for TypeScript, SCSS, and Less, and easily-added support for mdsvex, GraphQL, PostCSS, Tailwind CSS, and more.
+## Technology
 
-## Technical considerations
+- **Framework:** Svelte 5
+- **Build tool:** Vite
+- **Language:** JavaScript with JSDoc type annotations
+- **Type checking:** TypeScript compiler with `checkJs`
+- **Formatting:** Prettier
+- **Development environment:** VS Code
 
-**Why use this over SvelteKit?**
+This project uses Svelte directly with Vite rather than SvelteKit. Routing and application state are managed within the application.
 
-- It brings its own routing solution which might not be preferable for some users.
-- It is first and foremost a framework that just happens to use Vite under the hood, not a Vite app.
+## Getting Started
 
-This template contains as little as possible to get started with Vite + Svelte, while taking into account the developer experience with regards to HMR and intellisense. It demonstrates capabilities on par with the other `create-vite` templates and is a good starting point for beginners dipping their toes into a Vite + Svelte project.
+### Requirements
 
-Should you later need the extended capabilities and extensibility provided by SvelteKit, the template has been structured similarly to SvelteKit so that it is easy to migrate.
+- Node.js
+- npm
+- Visual Studio Code (recommended)
+- Svelte extension for VS Code
 
-**Why include `.vscode/extensions.json`?**
+### Installation
 
-Other templates indirectly recommend extensions via the README, but this file allows VS Code to prompt the user to install the recommended extension upon opening the project.
+Clone the repository and install dependencies:
 
-**Why enable `checkJs` in the JS template?**
-
-It is likely that most cases of changing variable types in runtime are likely to be accidental, rather than deliberate. This provides advanced typechecking out of the box. Should you like to take advantage of the dynamically-typed nature of JavaScript, it is trivial to change the configuration.
-
-**Why is HMR not preserving my local component state?**
-
-HMR state preservation comes with a number of gotchas! It has been disabled by default in both `svelte-hmr` and `@sveltejs/vite-plugin-svelte` due to its often surprising behavior. You can read the details [here](https://github.com/sveltejs/svelte-hmr/tree/master/packages/svelte-hmr#preservation-of-local-state).
-
-If you have state that's important to retain within a component, consider creating an external store which would not be replaced by HMR.
-
-```js
-// store.js
-// An extremely simple external store
-import { writable } from 'svelte/store'
-export default writable(0)
+```bash
+npm install
 ```
+
+### Development
+
+Start the local development server:
+
+```bash
+npm run dev
+```
+
+### Production Build
+
+```bash
+npm run build
+```
+
+Preview the production build:
+
+```bash
+npm run preview
+```
+
+## Project Structure
+
+```text
+src/
+├── lib/
+│   ├── collection/   # Cats, habitats, and inventory
+│   ├── game/         # Missions, progression, and rewards
+│   ├── math/         # Math logic and problem generation
+│   ├── storage/      # Save management
+│   └── components/   # Reusable UI components
+│
+├── routes/           # Application screens
+└── game-state.js     # Shared game state
+```
+
+_The structure above describes the intended organization; update it as the project evolves._
+
+## Development Standards
+
+- Use JavaScript rather than TypeScript unless there is a specific reason to change.
+- Use JSDoc annotations to document function parameters, return values, and complex object structures.
+- Maintain compatibility with Svelte 5.
+- Keep mathematical logic separate from UI components.
+- Write automated tests for mathematical functionality.
+- Prefer reusable functions and components over duplicated logic.
+- Preserve accessibility and keyboard interaction.
+
+See `AGENTS.md` for detailed coding conventions and instructions for AI coding assistants.
+
+## Current Development Focus
+
+The application is being developed incrementally.
+
+Current and planned learning activities include:
+
+- Two-digit subtraction with regrouping.
+- Visual tens-and-ones manipulation.
+- Addition.
+- Multiplication.
+- Understanding when to add versus subtract.
+
+Game progression includes missions, rewards, cat rescues, and a growing sanctuary.
+
+## License
+
+Project licensing to be determined.
