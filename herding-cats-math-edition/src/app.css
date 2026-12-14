@@ -11,8 +11,8 @@
   --shadow:
     rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
 
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
+  --sans: system-ui, "Segoe UI", Roboto, sans-serif;
+  --heading: system-ui, "Segoe UI", Roboto, sans-serif;
   --mono: ui-monospace, Consolas, monospace;
 
   font: 18px/145% var(--sans);
@@ -279,7 +279,7 @@ code {
 
   &::before,
   &::after {
-    content: '';
+    content: "";
     position: absolute;
     top: -4.5px;
     border: 5px solid transparent;
@@ -292,5 +292,75 @@ code {
   &::after {
     right: 0;
     border-right-color: var(--border);
+  }
+
+  /* Mobile portrait layout */
+  @media (max-width: 600px) {
+    .mission-scene {
+      min-height: 100svh;
+      padding: 8px;
+    }
+
+    .mission-content {
+      margin: 4px auto;
+      padding: 12px;
+      border-radius: 14px;
+    }
+
+    .mission-content header h1 {
+      font-size: 1.6rem;
+      margin: 4px 0 8px;
+      letter-spacing: normal;
+    }
+
+    .mission-content header p {
+      font-size: 0.9rem;
+      line-height: 1.3;
+      margin-bottom: 4px;
+    }
+
+    .mission-content header button {
+      padding: 8px 14px;
+    }
+
+    .problem {
+      margin-top: 10px;
+      padding: 12px;
+    }
+
+    .problem h2 {
+      font-size: 2rem;
+      margin: 4px 0 12px;
+    }
+
+    .answer-controls label {
+      margin-bottom: 4px;
+    }
+
+    .answer-controls input {
+      font-size: 1.25rem;
+      padding: 10px;
+      min-height: 48px;
+    }
+
+    .answer-controls .action-button {
+      margin-top: 8px;
+      padding: 12px;
+      min-height: 48px;
+    }
+
+    .workshop-buttons {
+      margin-top: 12px;
+      gap: 8px;
+    }
+
+    .workshop-button {
+      padding: 10px;
+    }
+
+    .problem > p {
+      font-size: 0.85rem;
+      margin-top: 10px;
+    }
   }
 }

@@ -1,4 +1,6 @@
 <script>
+  //RescueMission.svelte
+
   import {
     getGameState,
     submitAnswer,
@@ -55,7 +57,12 @@
   // Focus management
   $effect(() => {
     game.currentProblem;
-    answerInput?.focus();
+
+    const isMobile = window.matchMedia("(max-width: 600px)").matches;
+
+    if (!isMobile) {
+      answerInput?.focus();
+    }
   });
 
   $effect(() => {
