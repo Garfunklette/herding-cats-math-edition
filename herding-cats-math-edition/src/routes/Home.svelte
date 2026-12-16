@@ -1,7 +1,9 @@
 <script>
   import MissionCard from "../lib/components/MissionCard.svelte";
   import { missionGroups } from "../lib/game/missions.js";
-  import { getGameState, resetGame } from "../lib/game/game-state.js";
+  import { getGameState, resetGame } from "../lib/game/game-state.svelte.js";
+  import ProfileSelector from "../lib/profiles/ProfileSelector.svelte";
+  import { getActiveProfile } from "../lib/profiles/profile-manager.js";
 
   let { onStartMission, onOpenSanctuary } = $props();
 
@@ -9,9 +11,39 @@
 
   let showResetConfirmation = $state(false);
 
+  let resetProfileId = $state(null);
+  let resetProfileName = $state("");
+  let resetMessage = $state("");
+
+  function requestResetConfirmation() {
+    const profile = getActiveProfile();
+
+    resetProfileId = profile?.id ?? null;
+    resetProfileName = profile?.name ?? "Unknown profile";
+    resetMessage = "";
+    showResetConfirmation = true;
+  }
+
   function confirmReset() {
+    const currentProfile = getActiveProfile();
+
+    // Don't reset a different profile if the active profile changed.
+    if (currentProfile?.id !== resetProfileId) {
+      resetMessage =
+        "The active profile changed. Please review the reset before continuing.";
+      showResetConfirmation = false;
+      return;
+    }
+
     resetGame();
     showResetConfirmation = false;
+  }
+
+  function cancelReset() {
+    showResetConfirmation = false;
+    resetProfileId = null;
+    resetProfileName = "";
+    resetMessage = "";
   }
 
   /** @param {number} missionId */
@@ -64,29 +96,24 @@
   </main>
 
   <footer class="parent-controls">
+    <ProfileSelector onProfileChanged={cancelReset} />
+
     {#if showResetConfirmation}
       <div class="reset-confirmation" role="alert">
         <p>
-          Are you sure you want to reset the game? This will release all rescued
-          cats, fish, and reset mission progress.
+          Are you sure you want to reset <strong>{resetProfileName}</strong>?
+          This will release all rescued cats, remove their fish, and reset their
+          mission progress. Other profiles will not be affected.
         </p>
 
-        <button
-          class="cancel-reset"
-          onclick={() => (showResetConfirmation = false)}
-        >
-          Cancel
-        </button>
+        <button class="cancel-reset" onclick={cancelReset}> Cancel </button>
 
         <button class="confirm-reset" onclick={confirmReset}>
           Yes, reset game
         </button>
       </div>
     {:else}
-      <button
-        class="reset-option"
-        onclick={() => (showResetConfirmation = true)}
-      >
+      <button class="reset-option" onclick={requestResetConfirmation}>
         Parent: Reset Game
       </button>
     {/if}

@@ -1,0 +1,91 @@
+{version: 1, progress: {numberFish: 41,…}}
+progress
+: 
+{numberFish: 41,…}
+availableMissions
+: 
+{1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true}
+1
+: 
+true
+2
+: 
+true
+3
+: 
+true
+4
+: 
+true
+5
+: 
+true
+6
+: 
+true
+7
+: 
+true
+8
+: 
+true
+completedMissions
+: 
+{1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true}
+1
+: 
+true
+2
+: 
+true
+3
+: 
+true
+4
+: 
+true
+5
+: 
+true
+6
+: 
+true
+7
+: 
+true
+8
+: 
+true
+numberFish
+: 
+41
+rescuedCats
+: 
+{1: {id: 1, name: "Jumpy", size: "large", description: "Orange and white"},…}
+1
+: 
+{id: 1, name: "Jumpy", size: "large", description: "Orange and white"}
+2
+: 
+{id: 2, name: "Rubber", size: "large", description: "White and orange"}
+3
+: 
+{id: 3, name: "Socks", size: "large", description: "Black with white paws"}
+4
+: 
+{id: 4, name: "Jingles", size: "large", description: "Brown with a bell on his collar"}
+5
+: 
+{id: 5, name: "Tiger", size: "medium", description: "Striped brown, orange, white, and black"}
+6
+: 
+{id: 6, name: "Fuzzy", size: "medium", description: "Gray with a fluffy tail"}
+7
+: 
+{id: 7, name: "Maurecia", size: "small", description: "Orange tabby with green eyes"}
+8
+: 
+{id: 8, name: "Pickles", size: "small", description: "White with blue eyes"}
+version
+: 
+1

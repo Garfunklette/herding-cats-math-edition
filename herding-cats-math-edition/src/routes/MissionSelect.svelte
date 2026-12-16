@@ -1,6 +1,6 @@
 <script>
   import { missions } from "../lib/game/missions.js";
-  import { getGameState } from "../lib/game/game-state.js";
+  import { getGameState } from "../lib/game/game-state.svelte.js";
 
   let { onSelectMission, onReturnHome } = $props();
   let game = $derived(getGameState());

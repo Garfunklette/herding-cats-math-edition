@@ -2,6 +2,11 @@
 import { missions } from "./missions.js";
 import { generateSubtractionProblem } from "../math/problem-generator.js";
 import { loadGame, saveGame, clearSave } from "../storage/save-manager.js";
+import {
+  initializeProfiles,
+  selectProfile,
+  getActiveProfile,
+} from "../profiles/profile-manager.js";
 
 /*
 - [ ] Create the home screen and mission screen.
@@ -67,7 +72,7 @@ let firstMissionCompletion = $state(false);
 // ------------- Game functions ------------- //
 
 function saveProgress() {
-  saveGame({
+  return saveGame({
     numberFish,
     rescuedCats,
     availableMissions,
@@ -75,6 +80,9 @@ function saveProgress() {
   });
 }
 export function initializeGame() {
+  //Make sure profiles exist before loading progress
+  initializeProfiles();
+
   // Load saved player progress
   const savedProgress = loadGame();
 
@@ -120,6 +128,36 @@ export function initializeGame() {
   answerFeedback = "";
   answerCorrect = false;
   firstMissionCompletion = false;
+}
+
+/**
+ * Switch to another player profile.
+ * Save the current player's progress before switching.
+ */
+export function switchProfile(profileId) {
+  const activeProfile = getActiveProfile();
+
+  // Don't reset the game if the requested profile is already active.
+  if (activeProfile?.id === profileId) {
+    return true;
+  }
+
+  // Save the outgoing player's progress first.
+  if (!saveProgress()) {
+    console.warn("Profile switch cancelled: could not save progress.");
+    return false;
+  }
+
+  // Change the active profile.
+  if (!selectProfile(profileId)) {
+    console.warn("Profile switch failed: profile not found.");
+    return false;
+  }
+
+  // Load the newly selected player's progress.
+  initializeGame();
+
+  return true;
 }
 
 export function startMission(/** @type {number} */ missionId) {
