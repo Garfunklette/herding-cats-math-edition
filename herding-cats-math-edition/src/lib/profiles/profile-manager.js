@@ -171,3 +171,59 @@ export function renameProfile(profileId, newName) {
 
   return saveProfiles(data);
 }
+
+/**
+ * Delete an inactive profile and its saved game progress.
+ *
+ * Safeguards:
+ * - Cannot delete the active profile.
+ * - Cannot delete the last learner profile.
+ * - Deletes the associated game save.
+ */
+export function deleteProfile(profileId) {
+  const data = initializeProfiles();
+
+  const profile = data.profiles.find((p) => p.id === profileId);
+
+  if (!profile) {
+    return { success: false, message: "Profile not found." };
+  }
+
+  if (profileId === data.activeProfileId) {
+    return {
+      success: false,
+      message: "Switch to another profile before deleting this one.",
+    };
+  }
+
+  const learnerProfiles = data.profiles.filter((p) => p.type === "learner");
+
+  if (profile.type === "learner" && learnerProfiles.length <= 1) {
+    return {
+      success: false,
+      message: "You must keep at least one learner profile.",
+    };
+  }
+
+  data.profiles = data.profiles.filter((p) => p.id !== profileId);
+
+  if (!saveProfiles(data)) {
+    return {
+      success: false,
+      message: "Could not save profile changes.",
+    };
+  }
+
+  try {
+    localStorage.removeItem(
+      `herding-cats-math-edition-save-profile-${profileId}`,
+    );
+  } catch (error) {
+    console.warn("Could not remove profile save:", error);
+  }
+
+  return {
+    success: true,
+    message: `${profile.name} was deleted.`,
+  };
+}

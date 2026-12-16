@@ -1,4 +1,5 @@
 <script>
+  //Home.svelte
   import MissionCard from "../lib/components/MissionCard.svelte";
   import { missionGroups } from "../lib/game/missions.js";
   import { getGameState, resetGame } from "../lib/game/game-state.svelte.js";

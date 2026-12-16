@@ -1,13 +1,18 @@
 <script>
+  // ProfileSelector.svelte
+
+  //Imports
   import {
     getProfiles,
     getActiveProfile,
     createProfile,
     renameProfile,
+    deleteProfile,
   } from "./profile-manager.js";
 
   import { switchProfile } from "../game/game-state.svelte.js";
 
+  //Local States
   let profiles = $state(getProfiles());
   let activeProfile = $state(getActiveProfile());
   let selectedProfileId = $state(activeProfile?.id ?? "");
@@ -16,13 +21,26 @@
   let renameName = $state(activeProfile?.name ?? "");
   let message = $state("");
 
+  let selectedDeleteProfileId = $state("");
+  let deleteConfirmation = $state(false);
+  let deleteTargetName = $state("");
+  let deleteTargetId = $state("");
+
+  //props
   let { onProfileChanged } = $props();
 
+  //functions
   function refreshProfiles() {
     profiles = getProfiles();
     activeProfile = getActiveProfile();
     selectedProfileId = activeProfile?.id ?? "";
     renameName = activeProfile?.name ?? "";
+
+    const inactiveProfiles = profiles.filter(
+      (profile) => profile.id !== activeProfile?.id,
+    );
+
+    selectedDeleteProfileId = inactiveProfiles[0]?.id ?? "";
   }
 
   function changeProfile() {
@@ -84,6 +102,39 @@
       message = error.message;
     }
   }
+
+  function requestDeleteConfirmation() {
+    const profile = profiles.find((p) => p.id === selectedDeleteProfileId);
+
+    if (!profile) {
+      message = "Please select a profile to delete.";
+      return;
+    }
+
+    deleteTargetId = profile.id;
+    deleteTargetName = profile.name;
+    deleteConfirmation = true;
+    message = "";
+  }
+
+  function cancelDelete() {
+    deleteConfirmation = false;
+    deleteTargetId = "";
+    deleteTargetName = "";
+  }
+
+  function confirmDelete() {
+    const result = deleteProfile(deleteTargetId);
+
+    if (result.success) {
+      message = result.message;
+      cancelDelete();
+      refreshProfiles();
+    } else {
+      message = result.message;
+      cancelDelete();
+    }
+  }
 </script>
 
 <details class="profile-manager">
@@ -135,6 +186,53 @@
       <input id="rename-profile" bind:value={renameName} maxlength="30" />
 
       <button onclick={updateProfileName}> Rename Profile </button>
+    </section>
+
+    <section>
+      <h3>Delete Profile</h3>
+
+      <label for="delete-profile">Select profile to delete</label>
+
+      <select
+        id="delete-profile"
+        bind:value={selectedDeleteProfileId}
+        disabled={profiles.length <= 1}
+      >
+        {#each profiles.filter((p) => p.id !== activeProfile?.id) as profile (profile.id)}
+          <option value={profile.id}>
+            {profile.name}
+            {profile.type === "test" ? " (Development)" : ""}
+          </option>
+        {/each}
+      </select>
+
+      {#if deleteConfirmation}
+        <div class="delete-confirmation" role="alert">
+          <p>
+            Are you sure you want to delete
+            <strong>{deleteTargetName}</strong>?
+          </p>
+
+          <p>
+            This permanently deletes the profile and its saved game progress,
+            including rescued cats, fish, and mission progress.
+          </p>
+
+          <button onclick={cancelDelete}>Cancel</button>
+
+          <button class="delete-button" onclick={confirmDelete}>
+            Yes, Delete Profile
+          </button>
+        </div>
+      {:else}
+        <button
+          class="delete-button"
+          onclick={requestDeleteConfirmation}
+          disabled={!selectedDeleteProfileId}
+        >
+          Delete Profile
+        </button>
+      {/if}
     </section>
 
     {#if message}
@@ -215,5 +313,32 @@
   .message {
     font-size: 0.9rem;
     color: #514637;
+  }
+
+  .delete-confirmation {
+    display: grid;
+    gap: 10px;
+    padding: 14px;
+    border: 1px solid #d8a6a0;
+    border-radius: 8px;
+    background: #fff8f5;
+  }
+
+  .delete-confirmation p {
+    line-height: 1.5;
+  }
+
+  .delete-button {
+    background: #a64d45;
+    color: white;
+  }
+
+  .delete-button:hover {
+    background: #873c36;
+  }
+
+  button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
   }
 </style>
