@@ -6,7 +6,7 @@
   import ProfileSelector from "../lib/profiles/ProfileSelector.svelte";
   import { getActiveProfile } from "../lib/profiles/profile-manager.js";
 
-  let { onStartMission, onOpenSanctuary } = $props();
+  let { onStartMission, onOpenSanctuary, onOpenLearningTracker } = $props();
 
   let game = $derived(getGameState());
 
@@ -73,6 +73,9 @@
 
   <nav class="options" aria-label="Game navigation">
     <button class="option" onclick={onOpenSanctuary}> Visit Sanctuary </button>
+    <button class="option" onclick={onOpenLearningTracker}>
+      Learning Tracker
+    </button>
   </nav>
 
   <div class="fish-count" aria-label="Fish available">
@@ -157,8 +160,10 @@
 
   .options {
     display: flex;
+    flex-wrap: wrap;
     justify-content: center;
     margin: 18px 0 4px;
+    gap: 12px;
   }
 
   .options button {

@@ -34,7 +34,6 @@
     min-height: 120px;
     aspect-ratio: 3 / 4;
 
-    background-image: url("/cat-portraits.png");
     background-size: 400% 200%;
     background-repeat: no-repeat;
 

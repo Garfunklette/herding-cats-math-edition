@@ -8,6 +8,8 @@
     initializeGame,
   } from "./lib/game/game-state.svelte.js";
 
+  import LearningTracker from "./routes/LearningTracker.svelte";
+
   let currentScreen = $state("home");
 
   // Initialize the game when the app starts
@@ -26,12 +28,22 @@
   function openSanctuary() {
     currentScreen = "sanctuary";
   }
+
+  function openLearningTracker() {
+    currentScreen = "learning-tracker";
+  }
 </script>
 
 {#if currentScreen === "home"}
-  <Home onStartMission={beginMission} onOpenSanctuary={openSanctuary} />
+  <Home
+    onStartMission={beginMission}
+    onOpenSanctuary={openSanctuary}
+    onOpenLearningTracker={openLearningTracker}
+  />
 {:else if currentScreen === "mission"}
   <RescueMission onReturnHome={returnHome} />
 {:else if currentScreen === "sanctuary"}
   <Sanctuary onReturnHome={returnHome} />
+{:else if currentScreen === "learning-tracker"}
+  <LearningTracker onReturnHome={returnHome} />
 {/if}
