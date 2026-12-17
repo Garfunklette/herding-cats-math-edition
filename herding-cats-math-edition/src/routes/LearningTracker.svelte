@@ -1,4 +1,6 @@
 <script>
+  //src/routes/LearningTracker.svelte
+
   import { learningTracks, skills } from "../lib/learning/skills.js";
   import { getSkillMastery } from "../lib/learning/mastery.js";
   import { getSkillAdvancement } from "../lib/learning/advancement.js";

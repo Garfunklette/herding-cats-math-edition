@@ -1,7 +1,10 @@
 <script>
+  //src/App.svelte
+
   import RescueMission from "./routes/RescueMission.svelte";
   import Home from "./routes/Home.svelte";
   import Sanctuary from "./routes/Sanctuary.svelte";
+  import MathDetective from "./routes/MathDetective.svelte";
 
   import {
     startMission,
@@ -32,6 +35,10 @@
   function openLearningTracker() {
     currentScreen = "learning-tracker";
   }
+
+  function openMathDetective() {
+    currentScreen = "math-detective";
+  }
 </script>
 
 {#if currentScreen === "home"}
@@ -39,6 +46,7 @@
     onStartMission={beginMission}
     onOpenSanctuary={openSanctuary}
     onOpenLearningTracker={openLearningTracker}
+    onOpenMathDetective={openMathDetective}
   />
 {:else if currentScreen === "mission"}
   <RescueMission onReturnHome={returnHome} />
@@ -46,4 +54,6 @@
   <Sanctuary onReturnHome={returnHome} />
 {:else if currentScreen === "learning-tracker"}
   <LearningTracker onReturnHome={returnHome} />
+{:else if currentScreen === "math-detective"}
+  <MathDetective onReturnHome={returnHome} />
 {/if}

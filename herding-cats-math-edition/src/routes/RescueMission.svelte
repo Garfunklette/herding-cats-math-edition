@@ -7,8 +7,8 @@
     completeProblem,
   } from "../lib/game/game-state.svelte.js";
 
-  import RegroupingWorkshop from "../lib/components/RegroupingWorkshop.svelte";
-  import ChunkingWorkshop from "../lib/components/ChunkingWorkshop.svelte";
+  import RegroupingWorkshop from "../lib/workshops/RegroupingWorkshop.svelte";
+  import ChunkingWorkshop from "../lib/workshops/ChunkingWorkshop.svelte";
   import CatPortrait from "../lib/components/CatPortrait.svelte";
 
   // Props
