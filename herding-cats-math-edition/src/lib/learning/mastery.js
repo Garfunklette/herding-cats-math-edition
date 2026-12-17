@@ -53,8 +53,7 @@ const MASTERY_DESCRIPTIONS = {
  * - Developing: at least two correct attempts, including supported attempts.
  * - Proficient: at least three independent attempts, with at least 80% accuracy
  *   across the five most recent independent attempts.
- * - Mastered: at least five independent attempts, with at least five correct
- *   across the six most recent independent attempts.
+ * - Mastered: at least five consecutive correct independent attempts.
  *
  * @param {import("./learning-records.js").LearningAttempt[]} attempts
  * @returns {MasteryResult}

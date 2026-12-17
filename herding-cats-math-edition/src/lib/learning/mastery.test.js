@@ -1,9 +1,17 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import {
   calculateMastery,
   getSkillMastery,
   getAllSkillMastery,
 } from "./mastery.js";
+import { createLocalStorageMock } from "./test-storage.js";
+
+const storageMock = createLocalStorageMock();
+
+beforeEach(() => {
+  storageMock.clear();
+  vi.stubGlobal("localStorage", storageMock);
+});
 
 function makeAttempt({
   correct = true,

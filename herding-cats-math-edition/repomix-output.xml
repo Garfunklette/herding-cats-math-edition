@@ -76,6 +76,20 @@ src/
       missions.js
       progression.js
       rewards.js
+    learning/
+      advancement.js
+      advancement.test.js
+      evidence.js
+      evidence.test.js
+      learning-records.js
+      learning-records.test.js
+      mastery.js
+      mastery.test.js
+      recommendations.js
+      recommendations.test.js
+      skills.js
+      skills.test.js
+      test-storage.js
     math/
       difficulty.js
       problem-generator.js
@@ -3486,6 +3500,2271 @@ export const missionGroups = habitats.map(
 
 <file path="src/lib/game/rewards.js">
 
+</file>
+
+<file path="src/lib/learning/advancement.js">
+import { getSkillById, skills } from "./skills.js";
+import { getSkillMastery } from "./mastery.js";
+
+export const ADVANCEMENT_THRESHOLD = 3; // Proficient
+
+/**
+ * @typedef {Object} SkillAdvancement
+ * @property {string} skillId
+ * @property {boolean} unlocked
+ * @property {boolean} ready
+ * @property {string[]} unmetPrerequisites
+ * @property {number} masteryLevel
+ */
+
+/**
+ * Checks whether all prerequisites for a skill are proficient.
+ *
+ * @param {string} skillId
+ * @returns {boolean}
+ */
+export function arePrerequisitesMet(skillId) {
+  const skill = getSkillById(skillId);
+
+  if (!skill) {
+    return false;
+  }
+
+  return skill.prerequisites.every((prerequisiteId) => {
+    const mastery = getSkillMastery(prerequisiteId);
+
+    return mastery?.level >= ADVANCEMENT_THRESHOLD;
+  });
+}
+
+/**
+ * Returns prerequisites that have not yet reached Proficient.
+ *
+ * @param {string} skillId
+ * @returns {string[]}
+ */
+export function getUnmetPrerequisites(skillId) {
+  const skill = getSkillById(skillId);
+
+  if (!skill) {
+    return [];
+  }
+
+  return skill.prerequisites.filter((prerequisiteId) => {
+    const mastery = getSkillMastery(prerequisiteId);
+
+    return !mastery || mastery.level < ADVANCEMENT_THRESHOLD;
+  });
+}
+
+/**
+ * Checks whether a skill is unlocked.
+ *
+ * Skills without prerequisites are available immediately.
+ *
+ * @param {string} skillId
+ * @returns {boolean}
+ */
+export function isSkillUnlocked(skillId) {
+  const skill = getSkillById(skillId);
+
+  if (!skill) {
+    return false;
+  }
+
+  return arePrerequisitesMet(skillId);
+}
+
+/**
+ * Checks whether the learner is ready to advance beyond a skill.
+ *
+ * @param {string} skillId
+ * @returns {boolean}
+ */
+export function isReadyToAdvance(skillId) {
+  const mastery = getSkillMastery(skillId);
+
+  return mastery !== null && mastery.level >= ADVANCEMENT_THRESHOLD;
+}
+
+/**
+ * Gets advancement information for one skill.
+ *
+ * @param {string} skillId
+ * @returns {SkillAdvancement | null}
+ */
+export function getSkillAdvancement(skillId) {
+  const skill = getSkillById(skillId);
+
+  if (!skill) {
+    return null;
+  }
+
+  const mastery = getSkillMastery(skillId);
+  const unmetPrerequisites = getUnmetPrerequisites(skillId);
+
+  return {
+    skillId,
+    unlocked: unmetPrerequisites.length === 0,
+    ready: mastery.level >= ADVANCEMENT_THRESHOLD,
+    unmetPrerequisites,
+    masteryLevel: mastery.level,
+  };
+}
+
+/**
+ * Gets advancement information for every registered skill.
+ *
+ * @returns {SkillAdvancement[]}
+ */
+export function getAllSkillAdvancement() {
+  return skills.map((skill) => getSkillAdvancement(skill.id));
+}
+</file>
+
+<file path="src/lib/learning/advancement.test.js">
+import { describe, it, expect, beforeEach, vi } from "vitest";
+
+import {
+  arePrerequisitesMet,
+  getUnmetPrerequisites,
+  isSkillUnlocked,
+  isReadyToAdvance,
+  getSkillAdvancement,
+  getAllSkillAdvancement,
+} from "./advancement.js";
+
+import { recordLearningAttempt } from "./learning-records.js";
+import { resetLearningRecords } from "./learning-records.js";
+
+function recordSuccessfulAttempts(skillId, count = 3) {
+  for (let i = 0; i < count; i++) {
+    recordLearningAttempt({
+      skillId,
+      activityId: "test-activity",
+      problemId: `problem-${i}`,
+      correct: true,
+      supportLevel: "independent",
+      hintsUsed: 0,
+      usedWorkedExample: false,
+      usedVisualAid: false,
+      attempts: 1,
+    });
+  }
+}
+
+const storage = new Map();
+
+beforeEach(() => {
+  storage.clear();
+
+  vi.stubGlobal("localStorage", {
+    getItem: (key) => storage.get(key) ?? null,
+
+    setItem: (key, value) => {
+      storage.set(key, String(value));
+    },
+
+    removeItem: (key) => {
+      storage.delete(key);
+    },
+  });
+});
+
+describe("skill advancement", () => {
+  it("returns false for an unknown skill", () => {
+    expect(isSkillUnlocked("unknown-skill")).toBe(false);
+  });
+
+  it("unlocks skills without prerequisites", () => {
+    expect(isSkillUnlocked("number-recognition")).toBe(true);
+  });
+
+  it("does not unlock a skill when prerequisites are incomplete", () => {
+    expect(isSkillUnlocked("place-value-tens-ones")).toBe(false);
+  });
+
+  it("identifies unmet prerequisites", () => {
+    expect(getUnmetPrerequisites("place-value-tens-ones")).toContain(
+      "number-recognition",
+    );
+  });
+
+  it("recognizes completed prerequisites", () => {
+    recordSuccessfulAttempts("number-recognition");
+
+    expect(arePrerequisitesMet("place-value-tens-ones")).toBe(true);
+  });
+
+  it("unlocks a skill after its prerequisites reach Proficient", () => {
+    recordSuccessfulAttempts("number-recognition");
+
+    expect(isSkillUnlocked("place-value-tens-ones")).toBe(true);
+  });
+
+  it("does not consider a skill ready before Proficient", () => {
+    expect(isReadyToAdvance("number-recognition")).toBe(false);
+  });
+
+  it("considers a skill ready after Proficient", () => {
+    recordSuccessfulAttempts("number-recognition");
+
+    expect(isReadyToAdvance("number-recognition")).toBe(true);
+  });
+
+  it("returns advancement information for a skill", () => {
+    const result = getSkillAdvancement("number-recognition");
+
+    expect(result).not.toBeNull();
+    expect(result.unlocked).toBe(true);
+    expect(result.ready).toBe(false);
+    expect(result.masteryLevel).toBe(0);
+  });
+
+  it("returns null for an unknown skill", () => {
+    expect(getSkillAdvancement("unknown-skill")).toBeNull();
+  });
+
+  it("returns advancement information for all skills", () => {
+    const results = getAllSkillAdvancement();
+
+    expect(results.length).toBeGreaterThan(0);
+    expect(results.every((result) => result !== null)).toBe(true);
+  });
+});
+</file>
+
+<file path="src/lib/learning/evidence.js">
+/**
+ * Learning evidence.
+ *
+ * Converts completed learning activities into standardized
+ * evidence records.
+ *
+ * This module does not evaluate mastery or advancement.
+ */
+
+import { getSkillById } from "./skills.js";
+import { recordLearningAttempt } from "./learning-records.js";
+
+/**
+ * @typedef {"independent" | "supported"} SupportLevel
+ */
+
+/**
+ * @typedef {Object} ActivityResult
+ * @property {string} skillId
+ * @property {boolean} correct
+ * @property {string | null} activityId
+ * @property {string | null} problemId
+ * @property {number} hintsUsed
+ * @property {boolean} usedWorkedExample
+ * @property {boolean} usedVisualAid
+ * @property {number} attempts
+ */
+
+/**
+ * @typedef {ActivityResult & {
+ *   supportLevel: SupportLevel
+ * }} LearningEvidence
+ */
+
+/**
+ * Determines whether a value is a non-negative integer.
+ *
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+function isNonNegativeInteger(value) {
+  return Number.isInteger(value) && value >= 0;
+}
+
+/**
+ * Validates an activity result.
+ *
+ * @param {ActivityResult} result
+ * @returns {string[]} Validation errors.
+ */
+export function validateActivityResult(result) {
+  const errors = [];
+
+  if (!result || typeof result !== "object") {
+    return ["Activity result must be an object."];
+  }
+
+  if (!getSkillById(result.skillId)) {
+    errors.push(`Unknown learning skill: "${result.skillId}".`);
+  }
+
+  if (typeof result.correct !== "boolean") {
+    errors.push("Activity result must include a boolean correct value.");
+  }
+
+  if (!isNonNegativeInteger(result.hintsUsed)) {
+    errors.push("hintsUsed must be a non-negative integer.");
+  }
+
+  if (!isNonNegativeInteger(result.attempts) || result.attempts < 1) {
+    errors.push("attempts must be a positive integer.");
+  }
+
+  if (typeof result.usedWorkedExample !== "boolean") {
+    errors.push("usedWorkedExample must be a boolean.");
+  }
+
+  if (typeof result.usedVisualAid !== "boolean") {
+    errors.push("usedVisualAid must be a boolean.");
+  }
+
+  if (result.activityId !== null && typeof result.activityId !== "string") {
+    errors.push("activityId must be a string or null.");
+  }
+
+  if (result.problemId !== null && typeof result.problemId !== "string") {
+    errors.push("problemId must be a string or null.");
+  }
+
+  return errors;
+}
+
+/**
+ * Determines whether an activity result represents
+ * independent or supported work.
+ *
+ * Using a visual aid does not automatically mean
+ * the learner required assistance.
+ *
+ * @param {ActivityResult} result
+ * @returns {SupportLevel}
+ */
+export function determineSupportLevel(result) {
+  if (result.hintsUsed > 0 || result.usedWorkedExample) {
+    return "supported";
+  }
+
+  return "independent";
+}
+
+/**
+ * Converts an activity result into standardized evidence.
+ *
+ * Returns null when the result is invalid.
+ *
+ * @param {ActivityResult} result
+ * @returns {LearningEvidence | null}
+ */
+export function createLearningEvidence(result) {
+  const errors = validateActivityResult(result);
+
+  if (errors.length > 0) {
+    console.warn("Invalid activity result:", errors);
+    return null;
+  }
+
+  return {
+    ...result,
+    supportLevel: determineSupportLevel(result),
+  };
+}
+
+/**
+ * Records evidence from a completed learning activity.
+ *
+ * Creates standardized evidence and passes it to
+ * learning-records.js for persistence.
+ *
+ * @param {ActivityResult} result
+ * @returns {import("./learning-records.js").LearningAttempt | null}
+ */
+export function recordLearningEvidence(result) {
+  const evidence = createLearningEvidence(result);
+
+  if (!evidence) {
+    return null;
+  }
+
+  return recordLearningAttempt({
+    skillId: evidence.skillId,
+    correct: evidence.correct,
+    supportLevel: evidence.supportLevel,
+    activityId: evidence.activityId,
+    problemId: evidence.problemId,
+    hintsUsed: evidence.hintsUsed,
+    usedWorkedExample: evidence.usedWorkedExample,
+    usedVisualAid: evidence.usedVisualAid,
+    attempts: evidence.attempts,
+  });
+}
+</file>
+
+<file path="src/lib/learning/evidence.test.js">
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import {
+  validateActivityResult,
+  determineSupportLevel,
+  createLearningEvidence,
+  recordLearningEvidence,
+} from "./evidence.js";
+
+import { getAttemptsBySkill } from "./learning-records.js";
+
+import { createLocalStorageMock } from "./test-storage.js";
+
+const profileState = vi.hoisted(() => ({
+  activeProfile: { id: "learner-1" },
+}));
+
+vi.mock("../profiles/profile-manager.js", () => ({
+  getActiveProfile: () => profileState.activeProfile,
+}));
+
+const storageMock = createLocalStorageMock();
+
+beforeEach(() => {
+  storageMock.clear();
+  vi.stubGlobal("localStorage", storageMock);
+  profileState.activeProfile = { id: "learner-1" };
+});
+
+describe("Learning evidence", () => {
+  const validResult = {
+    skillId: "subtraction-two-digit-regrouping",
+    activityId: "regrouping-workshop",
+    problemId: "sub-064-038",
+    correct: true,
+    hintsUsed: 0,
+    usedWorkedExample: false,
+    usedVisualAid: true,
+    attempts: 1,
+  };
+
+  it("accepts a valid activity result", () => {
+    expect(validateActivityResult(validResult)).toEqual([]);
+  });
+
+  it("rejects unknown skills", () => {
+    const result = {
+      ...validResult,
+      skillId: "unknown-skill",
+    };
+
+    expect(validateActivityResult(result).length).toBeGreaterThan(0);
+  });
+
+  it("rejects invalid answer outcomes", () => {
+    const result = {
+      ...validResult,
+      correct: "yes",
+    };
+
+    expect(validateActivityResult(result).length).toBeGreaterThan(0);
+  });
+
+  it("rejects negative hint counts", () => {
+    const result = {
+      ...validResult,
+      hintsUsed: -1,
+    };
+
+    expect(validateActivityResult(result).length).toBeGreaterThan(0);
+  });
+
+  it("identifies independent work", () => {
+    expect(determineSupportLevel(validResult)).toBe("independent");
+  });
+
+  it("identifies supported work when hints are used", () => {
+    const result = {
+      ...validResult,
+      hintsUsed: 2,
+    };
+
+    expect(determineSupportLevel(result)).toBe("supported");
+  });
+
+  it("identifies supported work when a worked example is used", () => {
+    const result = {
+      ...validResult,
+      usedWorkedExample: true,
+    };
+
+    expect(determineSupportLevel(result)).toBe("supported");
+  });
+
+  it("does not automatically penalize visual aid usage", () => {
+    const result = {
+      ...validResult,
+      usedVisualAid: true,
+    };
+
+    expect(determineSupportLevel(result)).toBe("independent");
+  });
+
+  it("creates standardized evidence", () => {
+    const evidence = createLearningEvidence(validResult);
+
+    expect(evidence).not.toBeNull();
+    expect(evidence.supportLevel).toBe("independent");
+    expect(evidence.skillId).toBe(validResult.skillId);
+  });
+
+  it("returns null for invalid evidence", () => {
+    const result = createLearningEvidence({
+      ...validResult,
+      skillId: "unknown-skill",
+    });
+
+    expect(result).toBeNull();
+  });
+
+  it("records evidence in learning records", () => {
+    const attempt = recordLearningEvidence(validResult);
+
+    expect(attempt).not.toBeNull();
+    expect(attempt.correct).toBe(true);
+    expect(attempt.supportLevel).toBe("independent");
+
+    const records = getAttemptsBySkill("subtraction-two-digit-regrouping");
+
+    expect(records).toHaveLength(1);
+  });
+
+  it("records supported evidence correctly", () => {
+    const attempt = recordLearningEvidence({
+      ...validResult,
+      hintsUsed: 2,
+    });
+
+    expect(attempt.supportLevel).toBe("supported");
+  });
+
+  it("tracks correct operation selection separately from calculation", () => {
+    recordLearningEvidence({
+      ...validResult,
+      skillId: "operation-selection-add-subtract",
+      correct: true,
+    });
+
+    recordLearningEvidence({
+      ...validResult,
+      skillId: "subtraction-two-digit-regrouping",
+      correct: true,
+    });
+
+    const selection = getAttemptsBySkill("operation-selection-add-subtract");
+    const calculation = getAttemptsBySkill("subtraction-two-digit-regrouping");
+
+    expect(selection[0].correct).toBe(true);
+    expect(calculation[0].correct).toBe(true);
+  });
+
+  it("tracks correct operation selection when calculation is incorrect", () => {
+    recordLearningEvidence({
+      ...validResult,
+      skillId: "operation-selection-add-subtract",
+      correct: true,
+    });
+
+    recordLearningEvidence({
+      ...validResult,
+      skillId: "subtraction-two-digit-regrouping",
+      correct: false,
+    });
+
+    expect(
+      getAttemptsBySkill("operation-selection-add-subtract")[0].correct,
+    ).toBe(true);
+
+    expect(
+      getAttemptsBySkill("subtraction-two-digit-regrouping")[0].correct,
+    ).toBe(false);
+  });
+
+  it("tracks incorrect operation selection when calculation is correct", () => {
+    recordLearningEvidence({
+      ...validResult,
+      skillId: "operation-selection-add-subtract",
+      correct: false,
+    });
+
+    recordLearningEvidence({
+      ...validResult,
+      skillId: "subtraction-two-digit-regrouping",
+      correct: true,
+    });
+
+    expect(
+      getAttemptsBySkill("operation-selection-add-subtract")[0].correct,
+    ).toBe(false);
+
+    expect(
+      getAttemptsBySkill("subtraction-two-digit-regrouping")[0].correct,
+    ).toBe(true);
+  });
+
+  it("tracks support for operation selection independently from calculation", () => {
+    recordLearningEvidence({
+      ...validResult,
+      skillId: "operation-selection-add-subtract",
+      correct: true,
+      hintsUsed: 1,
+    });
+
+    recordLearningEvidence({
+      ...validResult,
+      skillId: "subtraction-two-digit-regrouping",
+      correct: true,
+      hintsUsed: 0,
+      usedVisualAid: true,
+    });
+
+    const selection = getAttemptsBySkill("operation-selection-add-subtract");
+    const calculation = getAttemptsBySkill("subtraction-two-digit-regrouping");
+
+    expect(selection[0].supportLevel).toBe("supported");
+    expect(calculation[0].supportLevel).toBe("independent");
+  });
+});
+</file>
+
+<file path="src/lib/learning/learning-records.js">
+// learning-records.js
+
+import { getActiveProfile } from "../profiles/profile-manager.js";
+import { getSkillById } from "./skills.js";
+
+const LEARNING_KEY_PREFIX = "herding-cats-math-edition-learning-profile-";
+const LEARNING_VERSION = 1;
+
+/**
+ * @typedef {"independent" | "supported"} SupportLevel
+ */
+
+/**
+ * @typedef {Object} LearningAttempt
+ * @property {string} id Unique attempt identifier.
+ * @property {string} skillId Associated learning skill.
+ * @property {string | null} activityId Activity used.
+ * @property {string | null} problemId Problem identifier.
+ * @property {boolean} correct Whether the answer was correct.
+ * @property {SupportLevel} supportLevel Whether the learner worked independently.
+ * @property {number} hintsUsed Number of hints used.
+ * @property {boolean} usedWorkedExample Whether a worked example was used.
+ * @property {boolean} usedVisualAid Whether a visual aid was used.
+ * @property {number} attempts Number of answer attempts.
+ * @property {string} completedAt ISO timestamp.
+ */
+
+/**
+ * @typedef {Object} SkillProgress
+ * @property {number} totalAttempts
+ * @property {number} correctAttempts
+ * @property {number} incorrectAttempts
+ * @property {number} independentCorrectAttempts
+ * @property {number} supportedCorrectAttempts
+ * @property {string | null} lastAttemptAt
+ */
+
+/**
+ * @typedef {Object} LearningRecords
+ * @property {number} version
+ * @property {string} profileId
+ * @property {LearningAttempt[]} attempts
+ * @property {Record<string, SkillProgress>} skillProgress
+ */
+
+/**
+ * Returns the storage key for the active profile.
+ *
+ * @returns {string}
+ */
+function getLearningStorageKey() {
+  const profile = getActiveProfile();
+
+  if (!profile) {
+    throw new Error("No active profile selected.");
+  }
+
+  return `${LEARNING_KEY_PREFIX}${profile.id}`;
+}
+
+/**
+ * Creates an empty learning record collection.
+ *
+ * @param {string} profileId
+ * @returns {LearningRecords}
+ */
+function createEmptyRecords(profileId) {
+  return {
+    version: LEARNING_VERSION,
+    profileId,
+    attempts: [],
+    skillProgress: {},
+  };
+}
+
+/**
+ * Checks whether a saved attempt has the expected structure.
+ *
+ * @param {unknown} attempt
+ * @returns {boolean}
+ */
+function isValidAttempt(attempt) {
+  if (!attempt || typeof attempt !== "object") {
+    return false;
+  }
+
+  const item = /** @type {LearningAttempt} */ (attempt);
+
+  return (
+    typeof item.id === "string" &&
+    item.id.length > 0 &&
+    typeof item.skillId === "string" &&
+    getSkillById(item.skillId) !== undefined &&
+    (item.activityId === null || typeof item.activityId === "string") &&
+    (item.problemId === null || typeof item.problemId === "string") &&
+    typeof item.correct === "boolean" &&
+    ["independent", "supported"].includes(item.supportLevel) &&
+    Number.isInteger(item.hintsUsed) &&
+    item.hintsUsed >= 0 &&
+    typeof item.usedWorkedExample === "boolean" &&
+    typeof item.usedVisualAid === "boolean" &&
+    Number.isInteger(item.attempts) &&
+    item.attempts >= 1 &&
+    typeof item.completedAt === "string" &&
+    !Number.isNaN(Date.parse(item.completedAt))
+  );
+}
+
+/**
+ * Checks whether stored learning data has a supported structure.
+ *
+ * @param {unknown} data
+ * @param {string} profileId
+ * @returns {data is LearningRecords}
+ */
+function isValidRecords(data, profileId) {
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    return false;
+  }
+
+  const records = /** @type {LearningRecords} */ (data);
+
+  return (
+    records.version === LEARNING_VERSION &&
+    records.profileId === profileId &&
+    Array.isArray(records.attempts) &&
+    records.skillProgress !== null &&
+    typeof records.skillProgress === "object" &&
+    !Array.isArray(records.skillProgress) &&
+    records.attempts.every(isValidAttempt)
+  );
+}
+
+/**
+ * Loads learning records for the active profile.
+ *
+ * Returns empty records if no saved records exist.
+ *
+ * @returns {LearningRecords}
+ */
+export function getLearningRecords() {
+  try {
+    const profile = getActiveProfile();
+
+    if (!profile) {
+      throw new Error("No active profile selected.");
+    }
+
+    const storageKey = getLearningStorageKey();
+    const savedData = localStorage.getItem(storageKey);
+
+    if (!savedData) {
+      return createEmptyRecords(profile.id);
+    }
+
+    const records = JSON.parse(savedData);
+
+    if (!isValidRecords(records, profile.id)) {
+      console.warn("Invalid learning records. Starting with empty records.");
+      return createEmptyRecords(profile.id);
+    }
+
+    return records;
+  } catch (error) {
+    console.warn("Could not load learning records:", error);
+    throw error;
+  }
+}
+
+/**
+ * Saves learning records for the active profile.
+ *
+ * @param {LearningRecords} records
+ * @returns {boolean}
+ */
+function saveLearningRecords(records) {
+  try {
+    const profile = getActiveProfile();
+
+    if (!profile || records.profileId !== profile.id) {
+      throw new Error("Learning records do not match the active profile.");
+    }
+
+    localStorage.setItem(getLearningStorageKey(), JSON.stringify(records));
+
+    return true;
+  } catch (error) {
+    console.warn("Could not save learning records:", error);
+    return false;
+  }
+}
+
+/**
+ * Records a completed learning attempt.
+ *
+ * The caller must explicitly identify whether the learner
+ * worked independently or received support.
+ *
+ * @param {Object} attempt
+ * @param {string} attempt.skillId
+ * @param {boolean} attempt.correct
+ * @param {SupportLevel} attempt.supportLevel
+ * @param {string} [attempt.activityId]
+ * @param {string} [attempt.problemId]
+ * @param {number} [attempt.hintsUsed]
+ * @param {boolean} [attempt.usedWorkedExample]
+ * @param {boolean} [attempt.usedVisualAid]
+ * @param {number} [attempt.attempts]
+ * @returns {LearningAttempt | null}
+ */
+export function recordLearningAttempt({
+  skillId,
+  correct,
+  supportLevel,
+  activityId = null,
+  problemId = null,
+  hintsUsed = 0,
+  usedWorkedExample = false,
+  usedVisualAid = false,
+  attempts = 1,
+}) {
+  // Validate the skill.
+  if (!getSkillById(skillId)) {
+    console.warn(`Unknown learning skill: ${skillId}`);
+    return null;
+  }
+
+  // Validate required values.
+  if (
+    typeof correct !== "boolean" ||
+    !["independent", "supported"].includes(supportLevel)
+  ) {
+    console.warn("Invalid learning attempt outcome.");
+    return null;
+  }
+
+  if (
+    !Number.isInteger(hintsUsed) ||
+    hintsUsed < 0 ||
+    !Number.isInteger(attempts) ||
+    attempts < 1 ||
+    typeof usedWorkedExample !== "boolean" ||
+    typeof usedVisualAid !== "boolean"
+  ) {
+    console.warn("Invalid learning attempt details.");
+    return null;
+  }
+
+  // Independent success cannot include hints or worked examples.
+  if (supportLevel === "independent" && (hintsUsed > 0 || usedWorkedExample)) {
+    console.warn(
+      "An attempt using hints or worked examples cannot be independent.",
+    );
+    return null;
+  }
+
+  const records = getLearningRecords();
+
+  const completedAt = new Date().toISOString();
+
+  /** @type {LearningAttempt} */
+  const newAttempt = {
+    id: crypto.randomUUID(),
+    skillId,
+    activityId,
+    problemId,
+    correct,
+    supportLevel,
+    hintsUsed,
+    usedWorkedExample,
+    usedVisualAid,
+    attempts,
+    completedAt,
+  };
+
+  // Update historical records.
+  records.attempts.push(newAttempt);
+
+  // Initialize skill summary if necessary.
+  if (!records.skillProgress[skillId]) {
+    records.skillProgress[skillId] = {
+      totalAttempts: 0,
+      correctAttempts: 0,
+      incorrectAttempts: 0,
+      independentCorrectAttempts: 0,
+      supportedCorrectAttempts: 0,
+      lastAttemptAt: null,
+    };
+  }
+
+  const progress = records.skillProgress[skillId];
+
+  // Update summary statistics.
+  progress.totalAttempts++;
+
+  if (correct) {
+    progress.correctAttempts++;
+
+    if (supportLevel === "independent") {
+      progress.independentCorrectAttempts++;
+    } else {
+      progress.supportedCorrectAttempts++;
+    }
+  } else {
+    progress.incorrectAttempts++;
+  }
+
+  progress.lastAttemptAt = completedAt;
+
+  // Return the attempt only if persistence succeeds.
+  return saveLearningRecords(records) ? newAttempt : null;
+}
+
+/**
+ * Returns all attempts associated with a skill.
+ *
+ * @param {string} skillId
+ * @returns {LearningAttempt[]}
+ */
+export function getAttemptsBySkill(skillId) {
+  return getLearningRecords().attempts.filter(
+    (attempt) => attempt.skillId === skillId,
+  );
+}
+
+/**
+ * Returns the progress summary for a skill.
+ *
+ * @param {string} skillId
+ * @returns {SkillProgress | null}
+ */
+export function getSkillProgress(skillId) {
+  const records = getLearningRecords();
+
+  return records.skillProgress[skillId] ?? null;
+}
+
+/**
+ * Returns progress summaries for all skills.
+ *
+ * @returns {Record<string, SkillProgress>}
+ */
+export function getAllSkillProgress() {
+  return getLearningRecords().skillProgress;
+}
+
+/**
+ * Resets learning records for the active profile only.
+ *
+ * This does not reset game progress, rewards, or other profiles.
+ *
+ * @returns {boolean}
+ */
+export function resetLearningRecords() {
+  try {
+    localStorage.removeItem(getLearningStorageKey());
+    return true;
+  } catch (error) {
+    console.warn("Could not reset learning records:", error);
+    return false;
+  }
+}
+</file>
+
+<file path="src/lib/learning/learning-records.test.js">
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import {
+  getLearningRecords,
+  recordLearningAttempt,
+  getAttemptsBySkill,
+  getSkillProgress,
+  getAllSkillProgress,
+  resetLearningRecords,
+} from "./learning-records.js";
+
+import { createLocalStorageMock } from "./test-storage.js";
+
+const profileState = vi.hoisted(() => ({
+  activeProfile: { id: "learner-1" },
+}));
+
+vi.mock("../profiles/profile-manager.js", () => ({
+  getActiveProfile: () => profileState.activeProfile,
+}));
+
+const storageMock = createLocalStorageMock();
+
+beforeEach(() => {
+  storageMock.clear();
+  vi.stubGlobal("localStorage", storageMock);
+  profileState.activeProfile = { id: "learner-1" };
+});
+
+describe("Learning records", () => {
+  it("creates empty learning records", () => {
+    const records = getLearningRecords();
+
+    expect(records.version).toBe(1);
+    expect(records.profileId).toBe("learner-1");
+    expect(records.attempts).toEqual([]);
+    expect(records.skillProgress).toEqual({});
+  });
+
+  it("records a successful independent attempt", () => {
+    const result = recordLearningAttempt({
+      skillId: "subtraction-two-digit-regrouping",
+      correct: true,
+      supportLevel: "independent",
+    });
+
+    expect(result).not.toBeNull();
+    expect(result.correct).toBe(true);
+    expect(result.supportLevel).toBe("independent");
+  });
+
+  it("records a supported attempt", () => {
+    const result = recordLearningAttempt({
+      skillId: "subtraction-two-digit-regrouping",
+      correct: true,
+      supportLevel: "supported",
+      hintsUsed: 2,
+    });
+
+    expect(result.hintsUsed).toBe(2);
+    expect(result.supportLevel).toBe("supported");
+  });
+
+  it("rejects unknown skills", () => {
+    const result = recordLearningAttempt({
+      skillId: "unknown-skill",
+      correct: true,
+      supportLevel: "independent",
+    });
+
+    expect(result).toBeNull();
+  });
+
+  it("rejects invalid attempt outcomes", () => {
+    const result = recordLearningAttempt({
+      skillId: "subtraction-two-digit-regrouping",
+      correct: "yes",
+      supportLevel: "independent",
+    });
+
+    expect(result).toBeNull();
+  });
+
+  it("rejects independent attempts that use hints", () => {
+    const result = recordLearningAttempt({
+      skillId: "subtraction-two-digit-regrouping",
+      correct: true,
+      supportLevel: "independent",
+      hintsUsed: 1,
+    });
+
+    expect(result).toBeNull();
+  });
+
+  it("updates skill progress summaries", () => {
+    recordLearningAttempt({
+      skillId: "subtraction-two-digit-regrouping",
+      correct: true,
+      supportLevel: "independent",
+    });
+
+    recordLearningAttempt({
+      skillId: "subtraction-two-digit-regrouping",
+      correct: true,
+      supportLevel: "supported",
+      hintsUsed: 1,
+    });
+
+    recordLearningAttempt({
+      skillId: "subtraction-two-digit-regrouping",
+      correct: false,
+      supportLevel: "independent",
+    });
+
+    const progress = getSkillProgress("subtraction-two-digit-regrouping");
+
+    expect(progress.totalAttempts).toBe(3);
+    expect(progress.correctAttempts).toBe(2);
+    expect(progress.incorrectAttempts).toBe(1);
+    expect(progress.independentCorrectAttempts).toBe(1);
+    expect(progress.supportedCorrectAttempts).toBe(1);
+  });
+
+  it("retrieves attempts by skill", () => {
+    recordLearningAttempt({
+      skillId: "subtraction-two-digit-regrouping",
+      correct: true,
+      supportLevel: "independent",
+    });
+
+    const attempts = getAttemptsBySkill("subtraction-two-digit-regrouping");
+
+    expect(attempts).toHaveLength(1);
+  });
+
+  it("returns all skill progress summaries", () => {
+    recordLearningAttempt({
+      skillId: "subtraction-two-digit-regrouping",
+      correct: true,
+      supportLevel: "independent",
+    });
+
+    expect(getAllSkillProgress()).toHaveProperty(
+      "subtraction-two-digit-regrouping",
+    );
+  });
+
+  it("preserves records between reads", () => {
+    recordLearningAttempt({
+      skillId: "subtraction-two-digit-regrouping",
+      correct: true,
+      supportLevel: "independent",
+    });
+
+    expect(getLearningRecords().attempts).toHaveLength(1);
+  });
+
+  it("resets learning records", () => {
+    recordLearningAttempt({
+      skillId: "subtraction-two-digit-regrouping",
+      correct: true,
+      supportLevel: "independent",
+    });
+
+    expect(resetLearningRecords()).toBe(true);
+    expect(getLearningRecords().attempts).toEqual([]);
+  });
+
+  it("keeps learning records separate between profiles", () => {
+    // Record an attempt for Learner.
+    recordLearningAttempt({
+      skillId: "subtraction-two-digit-regrouping",
+      correct: true,
+      supportLevel: "independent",
+    });
+
+    // Switch to Development Test.
+    profileState.activeProfile = { id: "development-test" };
+
+    // Development Test starts with no records.
+    expect(getLearningRecords().attempts).toHaveLength(0);
+
+    // Record an attempt for Development Test.
+    recordLearningAttempt({
+      skillId: "addition-concepts",
+      correct: true,
+      supportLevel: "independent",
+    });
+
+    // Switch back to Learner.
+    profileState.activeProfile = { id: "learner-1" };
+
+    const learnerRecords = getLearningRecords();
+
+    expect(learnerRecords.attempts).toHaveLength(1);
+    expect(learnerRecords.attempts[0].skillId).toBe(
+      "subtraction-two-digit-regrouping",
+    );
+  });
+
+  it("resets only the active profile's learning records", () => {
+    // Give Learner a record.
+    recordLearningAttempt({
+      skillId: "subtraction-two-digit-regrouping",
+      correct: true,
+      supportLevel: "independent",
+    });
+
+    // Switch to Development Test and give it a record.
+    profileState.activeProfile = { id: "development-test" };
+
+    recordLearningAttempt({
+      skillId: "addition-concepts",
+      correct: true,
+      supportLevel: "independent",
+    });
+
+    // Reset Development Test.
+    expect(resetLearningRecords()).toBe(true);
+    expect(getLearningRecords().attempts).toHaveLength(0);
+
+    // Switch back to Learner.
+    profileState.activeProfile = { id: "learner-1" };
+
+    // Learner's records should still exist.
+    const learnerRecords = getLearningRecords();
+
+    expect(learnerRecords.attempts).toHaveLength(1);
+    expect(learnerRecords.attempts[0].skillId).toBe(
+      "subtraction-two-digit-regrouping",
+    );
+  });
+});
+</file>
+
+<file path="src/lib/learning/mastery.js">
+// mastery.js
+
+import { getSkillById, skills } from "./skills.js";
+import { getAttemptsBySkill } from "./learning-records.js";
+
+/**
+ * @typedef {0 | 1 | 2 | 3 | 4} MasteryLevel
+ */
+
+/**
+ * @typedef {Object} MasteryResult
+ * @property {MasteryLevel} level
+ * @property {string} label
+ * @property {string} description
+ * @property {number} totalAttempts
+ * @property {number} correctAttempts
+ * @property {number} independentAttempts
+ * @property {number} independentCorrect
+ * @property {number} supportedCorrect
+ * @property {number} independentAccuracy
+ */
+
+export const MASTERY_LEVELS = {
+  NOT_STARTED: 0,
+  INTRODUCED: 1,
+  DEVELOPING: 2,
+  PROFICIENT: 3,
+  MASTERED: 4,
+};
+
+const MASTERY_LABELS = {
+  0: "Not started",
+  1: "Introduced",
+  2: "Developing",
+  3: "Proficient",
+  4: "Mastered",
+};
+
+const MASTERY_DESCRIPTIONS = {
+  0: "This skill has not been practiced yet.",
+  1: "The learner has started exploring this skill.",
+  2: "The learner is building understanding and may benefit from practice or support.",
+  3: "The learner is demonstrating consistent independent success.",
+  4: "The learner has demonstrated sustained independent success.",
+};
+
+/**
+ * Calculates mastery from a skill's attempt history.
+ *
+ * Mastery rules:
+ * - Not started: no attempts.
+ * - Introduced: at least one attempt.
+ * - Developing: at least two correct attempts, including supported attempts.
+ * - Proficient: at least three independent attempts, with at least 80% accuracy
+ *   across the five most recent independent attempts.
+ * - Mastered: at least five consecutive correct independent attempts.
+ *
+ * @param {import("./learning-records.js").LearningAttempt[]} attempts
+ * @returns {MasteryResult}
+ */
+export function calculateMastery(attempts) {
+  const totalAttempts = attempts.length;
+  const correctAttempts = attempts.filter((attempt) => attempt.correct).length;
+
+  const independentAttempts = attempts.filter(
+    (attempt) => attempt.supportLevel === "independent",
+  );
+
+  const supportedCorrect = attempts.filter(
+    (attempt) => attempt.supportLevel === "supported" && attempt.correct,
+  ).length;
+
+  const independentCorrect = independentAttempts.filter(
+    (attempt) => attempt.correct,
+  ).length;
+
+  // Records are stored chronologically, so the most recent attempts are last.
+  const recentIndependent = independentAttempts.slice(-6);
+  const recentForProficiency = independentAttempts.slice(-5);
+
+  const hasFiveConsecutiveCorrect =
+    recentIndependent.length >= 5 &&
+    recentIndependent.slice(-5).every((attempt) => attempt.correct);
+
+  const recentProficiencyCorrect = recentForProficiency.filter(
+    (attempt) => attempt.correct,
+  ).length;
+
+  const independentAccuracy =
+    independentAttempts.length > 0
+      ? independentCorrect / independentAttempts.length
+      : 0;
+
+  let level = MASTERY_LEVELS.NOT_STARTED;
+
+  if (totalAttempts > 0) {
+    level = MASTERY_LEVELS.INTRODUCED;
+  }
+
+  if (correctAttempts >= 2) {
+    level = MASTERY_LEVELS.DEVELOPING;
+  }
+
+  if (
+    recentForProficiency.length >= 3 &&
+    recentProficiencyCorrect / recentForProficiency.length >= 0.8
+  ) {
+    level = MASTERY_LEVELS.PROFICIENT;
+  }
+
+  if (hasFiveConsecutiveCorrect) {
+    level = MASTERY_LEVELS.MASTERED;
+  }
+
+  return {
+    level,
+    label: MASTERY_LABELS[level],
+    description: MASTERY_DESCRIPTIONS[level],
+    totalAttempts,
+    correctAttempts,
+    independentAttempts: independentAttempts.length,
+    independentCorrect,
+    supportedCorrect,
+    independentAccuracy,
+  };
+}
+
+/**
+ * Gets the current mastery result for one skill.
+ *
+ * @param {string} skillId
+ * @returns {(MasteryResult & {skillId: string, skillName: string}) | null}
+ */
+export function getSkillMastery(skillId) {
+  const skill = getSkillById(skillId);
+
+  if (!skill) {
+    return null;
+  }
+
+  const result = calculateMastery(getAttemptsBySkill(skillId));
+
+  return {
+    skillId,
+    skillName: skill.name,
+    ...result,
+  };
+}
+
+/**
+ * Gets mastery results for every registered skill.
+ *
+ * @returns {(MasteryResult & {skillId: string, skillName: string, trackId: string})[]}
+ */
+export function getAllSkillMastery() {
+  return skills.map((skill) => ({
+    ...getSkillMastery(skill.id),
+    trackId: skill.trackId,
+  }));
+}
+</file>
+
+<file path="src/lib/learning/mastery.test.js">
+import { describe, it, expect, beforeEach, vi } from "vitest";
+import {
+  calculateMastery,
+  getSkillMastery,
+  getAllSkillMastery,
+} from "./mastery.js";
+import { createLocalStorageMock } from "./test-storage.js";
+
+const storageMock = createLocalStorageMock();
+
+beforeEach(() => {
+  storageMock.clear();
+  vi.stubGlobal("localStorage", storageMock);
+});
+
+function makeAttempt({
+  correct = true,
+  supportLevel = "independent",
+  problemId = null,
+} = {}) {
+  return {
+    id: `attempt-${Math.random()}`,
+    skillId: "addition-within-20",
+    activityId: "test-activity",
+    problemId,
+    correct,
+    supportLevel,
+    hintsUsed: supportLevel === "supported" ? 1 : 0,
+    usedWorkedExample: false,
+    usedVisualAid: false,
+    attempts: 1,
+    completedAt: new Date().toISOString(),
+  };
+}
+
+describe("calculateMastery", () => {
+  it("returns Not started when there are no attempts", () => {
+    const result = calculateMastery([]);
+
+    expect(result.level).toBe(0);
+    expect(result.label).toBe("Not started");
+  });
+
+  it("returns Introduced after an unsuccessful attempt", () => {
+    const result = calculateMastery([makeAttempt({ correct: false })]);
+
+    expect(result.level).toBe(1);
+  });
+
+  it("counts supported success toward Developing", () => {
+    const result = calculateMastery([
+      makeAttempt({ supportLevel: "supported" }),
+      makeAttempt({ supportLevel: "supported" }),
+    ]);
+
+    expect(result.level).toBe(2);
+    expect(result.supportedCorrect).toBe(2);
+  });
+
+  it("does not count supported success toward Proficient", () => {
+    const result = calculateMastery([
+      makeAttempt({ supportLevel: "supported" }),
+      makeAttempt({ supportLevel: "supported" }),
+      makeAttempt({ supportLevel: "supported" }),
+      makeAttempt({ supportLevel: "supported" }),
+    ]);
+
+    expect(result.level).toBe(2);
+  });
+
+  it("returns Proficient after consistent independent success", () => {
+    const result = calculateMastery([
+      makeAttempt(),
+      makeAttempt(),
+      makeAttempt(),
+    ]);
+
+    expect(result.level).toBe(3);
+  });
+
+  it("does not return Proficient when recent independent accuracy is below 80%", () => {
+    const result = calculateMastery([
+      makeAttempt(),
+      makeAttempt(),
+      makeAttempt({ correct: false }),
+    ]);
+
+    expect(result.level).toBe(2);
+  });
+
+  it("returns Mastered after five successful independent attempts", () => {
+    const result = calculateMastery([
+      makeAttempt(),
+      makeAttempt(),
+      makeAttempt(),
+      makeAttempt(),
+      makeAttempt(),
+    ]);
+
+    expect(result.level).toBe(4);
+    expect(result.label).toBe("Mastered");
+  });
+
+  it("uses recent attempts when evaluating mastery", () => {
+    const result = calculateMastery([
+      makeAttempt(),
+      makeAttempt(),
+      makeAttempt(),
+      makeAttempt(),
+      makeAttempt(),
+      makeAttempt({ correct: false }),
+    ]);
+
+    expect(result.level).toBe(3);
+  });
+
+  it("returns null for an unknown skill", () => {
+    expect(getSkillMastery("unknown-skill")).toBeNull();
+  });
+
+  it("returns mastery results for registered skills", () => {
+    const results = getAllSkillMastery();
+
+    expect(results.length).toBeGreaterThan(0);
+    expect(results[0]).toHaveProperty("skillId");
+    expect(results[0]).toHaveProperty("trackId");
+    expect(results[0]).toHaveProperty("level");
+  });
+});
+</file>
+
+<file path="src/lib/learning/recommendations.js">
+// recommendations.js
+
+import { skills } from "./skills.js";
+import { getAllSkillAdvancement } from "./advancement.js";
+
+const RECOMMENDATION_PRIORITY = {
+  practice: 1,
+  advance: 2,
+  new: 3,
+};
+
+/**
+ * @typedef {"practice" | "advance" | "new"} RecommendationType
+ */
+
+/**
+ * @typedef {Object} SkillRecommendation
+ * @property {string} skillId
+ * @property {string} skillName
+ * @property {string} trackId
+ * @property {RecommendationType} type
+ * @property {number} priority
+ * @property {number} masteryLevel
+ * @property {string} reason
+ */
+
+/**
+ * Creates a recommendation for an individual skill.
+ *
+ * @param {Object} skill
+ * @param {Object} advancement
+ * @returns {SkillRecommendation | null}
+ */
+function createRecommendation(skill, advancement) {
+  if (!advancement.unlocked) {
+    return null;
+  }
+
+  const { masteryLevel } = advancement;
+
+  if (masteryLevel === 1 || masteryLevel === 2) {
+    return {
+      skillId: skill.id,
+      skillName: skill.name,
+      trackId: skill.trackId,
+      type: "practice",
+      priority: RECOMMENDATION_PRIORITY.practice,
+      masteryLevel,
+      reason: "Keep practicing to build confidence with this skill.",
+    };
+  }
+
+  if (masteryLevel === 3) {
+    return {
+      skillId: skill.id,
+      skillName: skill.name,
+      trackId: skill.trackId,
+      type: "advance",
+      priority: RECOMMENDATION_PRIORITY.advance,
+      masteryLevel,
+      reason:
+        "You've demonstrated proficiency. You can explore the next skill.",
+    };
+  }
+
+  if (masteryLevel === 0) {
+    return {
+      skillId: skill.id,
+      skillName: skill.name,
+      trackId: skill.trackId,
+      type: "new",
+      priority: RECOMMENDATION_PRIORITY.new,
+      masteryLevel,
+      reason: "This skill is available to explore.",
+    };
+  }
+
+  // Mastered skills are available for review, but aren't prioritized.
+  return null;
+}
+
+/**
+ * Gets recommendations for all unlocked skills.
+ *
+ * Recommendations are sorted by priority:
+ * 1. Skills that need more practice.
+ * 2. Skills ready for advancement.
+ * 3. Newly available skills.
+ *
+ * @param {Object} [options]
+ * @param {string} [options.trackId]
+ * @param {number} [options.limit]
+ * @returns {SkillRecommendation[]}
+ */
+export function getSkillRecommendations(options = {}) {
+  const { trackId, limit } = options;
+
+  const validLimit = Number.isInteger(limit) && limit >= 0 ? limit : undefined;
+
+  const advancementResults = getAllSkillAdvancement();
+
+  const recommendations = skills
+    .filter((skill) => !trackId || skill.trackId === trackId)
+    .map((skill) => {
+      const advancement = advancementResults.find(
+        (result) => result.skillId === skill.id,
+      );
+
+      if (!advancement) {
+        return null;
+      }
+
+      return createRecommendation(skill, advancement);
+    })
+    .filter((recommendation) => recommendation !== null)
+    .sort((a, b) => {
+      return a.priority - b.priority || a.skillName.localeCompare(b.skillName);
+    });
+
+  return validLimit === undefined
+    ? recommendations
+    : recommendations.slice(0, validLimit);
+}
+
+/**
+ * Gets the highest-priority recommendation, if one exists.
+ *
+ * @param {Object} [options]
+ * @param {string} [options.trackId]
+ * @returns {SkillRecommendation | null}
+ */
+export function getNextRecommendation(options = {}) {
+  return (
+    getSkillRecommendations({
+      trackId: options.trackId,
+      limit: 1,
+    })[0] ?? null
+  );
+}
+</file>
+
+<file path="src/lib/learning/recommendations.test.js">
+import { describe, it, expect, beforeEach, vi } from "vitest";
+
+import {
+  getSkillRecommendations,
+  getNextRecommendation,
+} from "./recommendations.js";
+
+import { createLocalStorageMock } from "./test-storage.js";
+
+import { recordLearningAttempt } from "./learning-records.js";
+const storageMock = createLocalStorageMock();
+
+beforeEach(() => {
+  storageMock.clear();
+  vi.stubGlobal("localStorage", storageMock);
+});
+
+function recordAttempts(skillId, count, options = {}) {
+  const { correct = true, supportLevel = "independent" } = options;
+
+  for (let i = 0; i < count; i++) {
+    recordLearningAttempt({
+      skillId,
+      activityId: "test-activity",
+      problemId: `problem-${i}`,
+      correct,
+      supportLevel,
+      hintsUsed: supportLevel === "supported" ? 1 : 0,
+      usedWorkedExample: false,
+      usedVisualAid: false,
+      attempts: 1,
+    });
+  }
+}
+
+function makeSkillProficient(skillId) {
+  recordAttempts(skillId, 3);
+}
+
+describe("skill recommendations", () => {
+  it("returns recommendations for unlocked skills", () => {
+    const results = getSkillRecommendations();
+
+    expect(results.length).toBeGreaterThan(0);
+  });
+
+  it("recommends newly available skills", () => {
+    const results = getSkillRecommendations();
+
+    expect(
+      results.some(
+        (recommendation) =>
+          recommendation.skillId === "number-recognition" &&
+          recommendation.type === "new",
+      ),
+    ).toBe(true);
+  });
+
+  it("does not recommend locked skills", () => {
+    const results = getSkillRecommendations();
+
+    expect(
+      results.some(
+        (recommendation) => recommendation.skillId === "place-value-tens-ones",
+      ),
+    ).toBe(false);
+  });
+
+  it("recommends practice for developing skills", () => {
+    recordAttempts("number-recognition", 2, {
+      supportLevel: "supported",
+    });
+
+    const results = getSkillRecommendations();
+
+    const recommendation = results.find(
+      (item) => item.skillId === "number-recognition",
+    );
+
+    expect(recommendation.type).toBe("practice");
+  });
+
+  it("recommends advancement for proficient skills", () => {
+    recordAttempts("number-recognition", 3);
+
+    const results = getSkillRecommendations();
+
+    const recommendation = results.find(
+      (item) => item.skillId === "number-recognition",
+    );
+
+    expect(recommendation.type).toBe("advance");
+  });
+
+  it("does not recommend mastered skills", () => {
+    recordAttempts("number-recognition", 5);
+
+    const results = getSkillRecommendations();
+
+    expect(results.some((item) => item.skillId === "number-recognition")).toBe(
+      false,
+    );
+  });
+
+  it("prioritizes practice over advancement and new skills", () => {
+    recordAttempts("number-recognition", 3);
+    recordAttempts("addition-concepts", 2, {
+      supportLevel: "supported",
+    });
+
+    const results = getSkillRecommendations();
+
+    const practiceIndex = results.findIndex(
+      (item) => item.skillId === "addition-concepts",
+    );
+
+    const advanceIndex = results.findIndex(
+      (item) => item.skillId === "number-recognition",
+    );
+
+    expect(practiceIndex).toBeLessThan(advanceIndex);
+  });
+
+  it("filters recommendations by track", () => {
+    makeSkillProficient("number-recognition");
+
+    const results = getSkillRecommendations({
+      trackId: "addition",
+    });
+
+    expect(results.length).toBeGreaterThan(0);
+
+    expect(
+      results.every((recommendation) => recommendation.trackId === "addition"),
+    ).toBe(true);
+  });
+
+  it("limits the number of recommendations", () => {
+    makeSkillProficient("number-recognition");
+
+    const results = getSkillRecommendations({ limit: 2 });
+
+    expect(results).toHaveLength(2);
+  });
+
+  it("returns the highest-priority recommendation", () => {
+    makeSkillProficient("number-recognition");
+
+    recordAttempts("addition-concepts", 2, {
+      supportLevel: "supported",
+    });
+
+    const result = getNextRecommendation();
+
+    expect(result).not.toBeNull();
+    expect(result.type).toBe("practice");
+    expect(result.skillId).toBe("addition-concepts");
+  });
+
+  it("returns null when no recommendations exist in a track", () => {
+    recordAttempts("number-recognition", 5);
+
+    // All remaining recommendations in this track may still exist.
+    // Use an unknown track to verify the empty result.
+    expect(getNextRecommendation({ trackId: "unknown-track" })).toBeNull();
+  });
+});
+</file>
+
+<file path="src/lib/learning/skills.js">
+//skills.js
+/**
+ * Learning skill registry.
+ *
+ * Defines the skills available throughout Herding Cats: Math Edition.
+ *
+ * This module contains static curriculum definitions only.
+ * Individual learner progress belongs in learning-records.js.
+ */
+
+/**
+ * @typedef {Object} LearningSkill
+ * @property {string} id Unique, permanent skill identifier.
+ * @property {string} trackId Learning track identifier.
+ * @property {string} name Display name.
+ * @property {string} description Explanation of the skill.
+ * @property {string[]} prerequisites Skills required before advancement.
+ * @property {string[]} activities Activities that can teach or assess this skill.
+ */
+
+/**
+ * @typedef {Object} LearningTrack
+ * @property {string} id Unique track identifier.
+ * @property {string} name Display name.
+ * @property {string} description Track description.
+ */
+
+/**
+ * Primary learning tracks.
+ *
+ * Tracks organize skills, not learner progress.
+ *
+ * @type {LearningTrack[]}
+ */
+export const learningTracks = [
+  {
+    id: "number-sense",
+    name: "Number Sense",
+    description: "Understanding numbers, quantities, and place value.",
+  },
+  {
+    id: "addition",
+    name: "Addition",
+    description: "Combining quantities and adding numbers.",
+  },
+  {
+    id: "subtraction",
+    name: "Subtraction",
+    description: "Taking away, comparing, and subtracting numbers.",
+  },
+  {
+    id: "multiplication",
+    name: "Multiplication",
+    description: "Understanding equal groups, arrays, and multiplication.",
+  },
+  {
+    id: "math-detective",
+    name: "Math Detective",
+    description: "Understanding problems and selecting appropriate operations.",
+  },
+];
+
+/**
+ * Available learning skills.
+ *
+ * Prerequisites describe conceptual dependencies.
+ * Multiple prerequisites mean all listed skills are required
+ * for independent advancement.
+ *
+ * Activities are identifiers for learning activities.
+ *
+ * @type {LearningSkill[]}
+ */
+export const skills = [
+  // ----------------------------------------
+  // Number Sense
+  // ----------------------------------------
+
+  {
+    id: "number-recognition",
+    trackId: "number-sense",
+    name: "Number Recognition",
+    description: "Recognizes and understands whole numbers.",
+    prerequisites: [],
+    activities: ["number-practice"],
+  },
+
+  {
+    id: "place-value-tens-ones",
+    trackId: "number-sense",
+    name: "Tens and Ones",
+    description: "Understands two-digit numbers as groups of tens and ones.",
+    prerequisites: ["number-recognition"],
+    activities: ["place-value-workshop", "place-value-practice"],
+  },
+
+  // ----------------------------------------
+  // Addition
+  // ----------------------------------------
+
+  {
+    id: "addition-concepts",
+    trackId: "addition",
+    name: "Understanding Addition",
+    description: "Understands addition as combining quantities.",
+    prerequisites: ["number-recognition"],
+    activities: ["addition-workshop", "addition-practice"],
+  },
+
+  {
+    id: "addition-within-20",
+    trackId: "addition",
+    name: "Addition Within 20",
+    description: "Adds whole numbers with sums up to 20.",
+    prerequisites: ["addition-concepts"],
+    activities: ["addition-practice"],
+  },
+
+  {
+    id: "addition-two-digit-no-regrouping",
+    trackId: "addition",
+    name: "Two-Digit Addition",
+    description: "Adds two-digit numbers without regrouping.",
+    prerequisites: ["addition-within-20", "place-value-tens-ones"],
+    activities: ["addition-workshop", "addition-practice"],
+  },
+
+  {
+    id: "addition-two-digit-regrouping",
+    trackId: "addition",
+    name: "Addition With Regrouping",
+    description: "Regroups ten ones into one ten when adding.",
+    prerequisites: ["addition-two-digit-no-regrouping"],
+    activities: ["addition-regrouping-workshop", "addition-practice"],
+  },
+
+  // ----------------------------------------
+  // Subtraction
+  // ----------------------------------------
+
+  {
+    id: "subtraction-concepts",
+    trackId: "subtraction",
+    name: "Understanding Subtraction",
+    description:
+      "Understands subtraction as taking away and finding differences.",
+    prerequisites: ["number-recognition"],
+    activities: ["subtraction-workshop", "subtraction-practice"],
+  },
+
+  {
+    id: "subtraction-within-20",
+    trackId: "subtraction",
+    name: "Subtraction Within 20",
+    description: "Subtracts whole numbers within 20.",
+    prerequisites: ["subtraction-concepts"],
+    activities: ["subtraction-practice"],
+  },
+
+  {
+    id: "subtraction-two-digit-no-regrouping",
+    trackId: "subtraction",
+    name: "Two-Digit Subtraction",
+    description: "Subtracts two-digit numbers without regrouping.",
+    prerequisites: ["subtraction-within-20", "place-value-tens-ones"],
+    activities: ["subtraction-workshop", "subtraction-practice"],
+  },
+
+  {
+    id: "subtraction-two-digit-regrouping",
+    trackId: "subtraction",
+    name: "Subtraction With Regrouping",
+    description: "Exchanges one ten for ten ones when subtracting.",
+    prerequisites: ["subtraction-two-digit-no-regrouping"],
+    activities: ["regrouping-workshop", "subtraction-practice"],
+  },
+
+  {
+    id: "subtraction-regrouping-independent",
+    trackId: "subtraction",
+    name: "Independent Regrouping",
+    description:
+      "Solves regrouping problems independently without relying on visual guidance.",
+    prerequisites: ["subtraction-two-digit-regrouping"],
+    activities: ["subtraction-practice", "independent-practice"],
+  },
+
+  // ----------------------------------------
+  // Multiplication
+  // ----------------------------------------
+
+  {
+    id: "multiplication-concepts",
+    trackId: "multiplication",
+    name: "Understanding Multiplication",
+    description: "Understands multiplication as combining equal groups.",
+    prerequisites: ["addition-concepts"],
+    activities: ["multiplication-workshop", "multiplication-practice"],
+  },
+
+  {
+    id: "multiplication-arrays",
+    trackId: "multiplication",
+    name: "Multiplication Arrays",
+    description: "Represents multiplication using rows and columns.",
+    prerequisites: ["multiplication-concepts"],
+    activities: ["multiplication-array-workshop", "multiplication-practice"],
+  },
+
+  {
+    id: "multiplication-repeated-addition",
+    trackId: "multiplication",
+    name: "Repeated Addition",
+    description: "Connects multiplication to repeated addition.",
+    prerequisites: ["multiplication-concepts"],
+    activities: ["multiplication-workshop", "multiplication-practice"],
+  },
+
+  {
+    id: "multiplication-basic-facts",
+    trackId: "multiplication",
+    name: "Multiplication Facts",
+    description:
+      "Solves basic multiplication problems using conceptual understanding and strategies.",
+    prerequisites: [
+      "multiplication-arrays",
+      "multiplication-repeated-addition",
+    ],
+    activities: ["multiplication-practice"],
+  },
+
+  // ----------------------------------------
+  // Math Detective
+  // ----------------------------------------
+
+  {
+    id: "operation-selection-add-subtract",
+    trackId: "math-detective",
+    name: "Choosing Addition or Subtraction",
+    description:
+      "Identifies whether a problem situation calls for addition or subtraction.",
+    prerequisites: ["addition-concepts", "subtraction-concepts"],
+    activities: ["operation-selection-workshop", "word-problem-practice"],
+  },
+
+  {
+    id: "operation-selection-multiplication",
+    trackId: "math-detective",
+    name: "Recognizing Multiplication",
+    description:
+      "Recognizes situations involving equal groups and multiplication.",
+    prerequisites: ["multiplication-concepts"],
+    activities: ["operation-selection-workshop", "word-problem-practice"],
+  },
+];
+
+/**
+ * Internal lookup map for efficient skill retrieval.
+ */
+const skillsById = new Map(skills.map((skill) => [skill.id, skill]));
+
+/**
+ * Returns a skill by its unique identifier.
+ *
+ * @param {string} skillId
+ * @returns {LearningSkill | undefined}
+ */
+export function getSkillById(skillId) {
+  return skillsById.get(skillId);
+}
+
+/**
+ * Returns all skills belonging to a learning track.
+ *
+ * @param {string} trackId
+ * @returns {LearningSkill[]}
+ */
+export function getSkillsByTrack(trackId) {
+  return skills.filter((skill) => skill.trackId === trackId);
+}
+
+/**
+ * Returns a learning track by its identifier.
+ *
+ * @param {string} trackId
+ * @returns {LearningTrack | undefined}
+ */
+export function getTrackById(trackId) {
+  return learningTracks.find((track) => track.id === trackId);
+}
+
+/**
+ * Returns the prerequisites for a skill.
+ *
+ * @param {string} skillId
+ * @returns {LearningSkill[]}
+ */
+export function getSkillPrerequisites(skillId) {
+  const skill = getSkillById(skillId);
+
+  if (!skill) return [];
+
+  return skill.prerequisites.map((id) => getSkillById(id)).filter(Boolean);
+}
+
+/**
+ * Validates the skill registry.
+ *
+ * Intended for development and automated tests.
+ *
+ * @returns {string[]} Validation errors.
+ */
+export function validateSkillRegistry() {
+  const errors = [];
+  const skillIds = new Set(skills.map((skill) => skill.id));
+  const trackIds = new Set(learningTracks.map((track) => track.id));
+
+  if (skillIds.size !== skills.length) {
+    errors.push("Duplicate skill IDs found.");
+  }
+
+  if (trackIds.size !== learningTracks.length) {
+    errors.push("Duplicate learning track IDs found.");
+  }
+
+  for (const skill of skills) {
+    if (!trackIds.has(skill.trackId)) {
+      errors.push(
+        `Skill "${skill.id}" references unknown track "${skill.trackId}".`,
+      );
+    }
+
+    for (const prerequisiteId of skill.prerequisites) {
+      if (!skillIds.has(prerequisiteId)) {
+        errors.push(
+          `Skill "${skill.id}" references unknown prerequisite "${prerequisiteId}".`,
+        );
+      }
+
+      if (skill.id === prerequisiteId) {
+        errors.push(`Skill "${skill.id}" cannot require itself.`);
+      }
+    }
+  }
+
+  return errors;
+}
+</file>
+
+<file path="src/lib/learning/skills.test.js">
+import { describe, expect, it } from "vitest";
+
+import {
+  skills,
+  learningTracks,
+  getSkillById,
+  getSkillsByTrack,
+  getSkillPrerequisites,
+  getTrackById,
+  validateSkillRegistry,
+} from "./skills.js";
+
+describe("Learning skill registry", () => {
+  it("contains unique skill IDs", () => {
+    const ids = skills.map((skill) => skill.id);
+
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("contains valid track references", () => {
+    expect(validateSkillRegistry()).toEqual([]);
+  });
+
+  it("retrieves a skill by ID", () => {
+    expect(getSkillById("subtraction-two-digit-regrouping")).toBeDefined();
+  });
+
+  it("returns undefined for unknown skills", () => {
+    expect(getSkillById("unknown-skill")).toBeUndefined();
+  });
+
+  it("retrieves skills by track", () => {
+    const result = getSkillsByTrack("subtraction");
+
+    expect(result.length).toBeGreaterThan(0);
+    expect(result.every((skill) => skill.trackId === "subtraction")).toBe(true);
+  });
+
+  it("retrieves skill prerequisites", () => {
+    const result = getSkillPrerequisites("subtraction-two-digit-regrouping");
+
+    expect(result.map((skill) => skill.id)).toContain(
+      "subtraction-two-digit-no-regrouping",
+    );
+  });
+
+  it("retrieves learning tracks", () => {
+    expect(getTrackById("multiplication")).toBeDefined();
+  });
+
+  it("returns an empty array for unknown tracks", () => {
+    expect(getSkillsByTrack("unknown-track")).toEqual([]);
+  });
+});
+</file>
+
+<file path="src/lib/learning/test-storage.js">
+import { vi } from "vitest";
+
+export function createLocalStorageMock() {
+  let store = {};
+
+  return {
+    getItem: vi.fn((key) => store[key] ?? null),
+
+    setItem: vi.fn((key, value) => {
+      store[key] = String(value);
+    }),
+
+    removeItem: vi.fn((key) => {
+      delete store[key];
+    }),
+
+    clear: vi.fn(() => {
+      store = {};
+    }),
+  };
+}
 </file>
 
 <file path="src/lib/math/difficulty.js">
@@ -7362,375 +9641,344 @@ Project licensing to be determined.
 </file>
 
 <file path="ROADMAP.md">
-# Herding Cats: Math Edition --- Development Roadmap
+# Herding Cats: Math Edition — Development Roadmap
 
-**Project folder:** `herding-cats-math-edition`\
-**Display name:** Herding Cats: Math Edition\
-**Status:** Planning\
-**Target platform:** Windows PC, running locally in a browser\
+**Project:** `herding-cats-math-edition`  
+**Display name:** Herding Cats: Math Edition  
+**Status:** Active development  
+**Target platform:** Windows PC, running locally in a browser  
 **Stack:** Svelte 5, JavaScript, Vite, Prettier
 
 ## Product vision
 
-Build a cozy, engaging cat-collection adventure that helps a
-7--8-year-old learner understand and become confident with two-digit
-subtraction within 100, especially subtraction requiring regrouping (for
-example, `64 − 38`).
+Build a cozy, engaging cat-rescue adventure that helps a young learner develop mathematical understanding and confidence.
 
-The game should teach the underlying place-value concept---not just
-drill answers. A learner should be able to see and manipulate tens and
-ones, exchange one ten for ten ones, and then complete the subtraction.
+The game should teach mathematical concepts, not just drill answers. Learners should be able to manipulate visual models, explain their thinking, and gradually apply what they know to new problems.
+
+The initial focus is arithmetic within 100, with an emphasis on understanding addition, subtraction, multiplication, and when to use each operation.
 
 ## Product principles
 
-- **Learning before speed:** No countdowns or speed pressure in core
-  learning activities.
-- **Explain, don't punish:** Incorrect answers trigger supportive
-  hints and optional worked examples.
-- **Visual place value:** Make tens and ones concrete and manipulable.
-- **Reward persistence:** Reward attempts, learning progress, and
-  completed missions---not only perfect first attempts.
-- **Child-friendly independence:** Clear instructions, large controls,
-  readable text, and simple navigation.
-- **No monetization pressure:** No ads, in-app purchases,
-  subscriptions, loot boxes, or external account requirement.
-- **Local-first:** Save progress on the device; no backend is required
-  for the initial release.
-- **Modular code:** Keep math logic independent from Svelte UI
-  components.
-
-## Technology decisions
+- **Learning before speed:** No countdowns or speed pressure.
+- **Explain, don't punish:** Incorrect answers trigger supportive guidance.
+- **Visual mathematics:** Use manipulatives, diagrams, and models.
+- **Reward persistence:** Reward participation, learning, and mission completion.
+- **Child-friendly independence:** Clear instructions, readable text, and simple navigation.
+- **Local-first:** Keep profiles and progress on the device.
+- **Modular code:** Keep math, learning, and game logic independent of Svelte components.
+- **Learner agency:** Allow the learner to revisit skills and choose activities without making recommendations feel like restrictions.
 
 ---
 
-Area Decision
+# Development roadmap
 
----
+## Milestone 0 — Project foundation
 
-Framework Svelte 5
+**Status: Implemented; documentation and final verification remain.**
 
-Language JavaScript
+- [x] Create the Vite/Svelte project.
+- [x] Configure Prettier.
+- [x] Initialize Git.
+- [x] Establish the application structure.
+- [x] Implement the application shell and navigation.
+- [x] Add README setup instructions.
 
-Build tool Vite
+**Acceptance criteria:** A fresh checkout can be installed, started, and built successfully.
 
-Formatting Prettier with
-`prettier-plugin-svelte`
+## Milestone 1 — Subtraction learning engine
 
-Editor Visual Studio Code
+**Status: Implemented.**
 
-Initial rendering Svelte components, HTML, CSS, and
-SVG
-
-State Svelte 5 runes where reactive state
-is needed
-
-Persistence `localStorage` initially
-
-Routing Simple in-app screen navigation
-initially
-
-Game engine No separate engine initially;
-reassess Phaser if the game needs
-complex scenes, physics, or
-collision detection
-
-Hosting Runs locally in a browser; static
-hosting such as GitHub Pages can be
-considered later
-
----
-
-## Proposed project structure
-
-```text
-herding-cats-math-edition/
-├── public/
-│   └── assets/
-│       ├── cats/
-│       ├── environments/
-│       ├── items/
-│       └── sounds/
-├── src/
-│   ├── lib/
-│   │   ├── math/
-│   │   │   ├── problem-generator.js
-│   │   │   ├── regrouping.js
-│   │   │   └── difficulty.js
-│   │   ├── game/
-│   │   │   ├── progression.js
-│   │   │   ├── rewards.js
-│   │   │   └── missions.js
-│   │   ├── collection/
-│   │   │   ├── cats.js
-│   │   │   ├── habitats.js
-│   │   │   └── inventory.js
-│   │   └── storage/
-│   │       └── save-manager.js
-│   ├── components/
-│   │   ├── math/
-│   │   │   ├── MathProblem.svelte
-│   │   │   ├── BaseTenBlocks.svelte
-│   │   │   └── RegroupingWorkshop.svelte
-│   │   ├── cats/
-│   │   │   ├── CatCard.svelte
-│   │   │   └── CatCollection.svelte
-│   │   └── sanctuary/
-│   │       └── Sanctuary.svelte
-│   ├── routes/
-│   │   ├── Home.svelte
-│   │   ├── RescueMission.svelte
-│   │   ├── Collection.svelte
-│   │   └── Sanctuary.svelte
-│   ├── App.svelte
-│   ├── app.css
-│   └── main.js
-├── .vscode/
-│   └── settings.json
-├── .prettierrc
-├── .prettierignore
-├── index.html
-├── package.json
-└── ROADMAP.md
-```
-
-This is a proposed structure, not a requirement to create every file at
-project initialization. Add modules when their features are implemented.
-
----
-
-# Development milestones
-
-## Milestone 0 --- Project foundation
-
-**Goal:** Create a clean, runnable Svelte project with consistent
-formatting.
-
-- [x] Create the Vite project using the Svelte template.
-- [x] Use the folder/repository name `herding-cats-math-edition`.
-- [x] Confirm the project runs locally with `npm run dev`.
-- [x] Install and configure Prettier and `prettier-plugin-svelte`.
-- [x] Add VS Code format-on-save settings.
-- [x] Add a `.gitignore` and initialize Git.
-- [x] Set the page title to **Herding Cats: Math Edition**.
-- [ ] Create a simple responsive application shell.
-- [ ] Add a README with setup and run instructions.
-
-**Acceptance criteria:** A fresh checkout can be installed with
-`npm install` and started with `npm run dev`; Svelte files format
-correctly.
-
-## Milestone 1 --- Subtraction learning engine
-
-**Goal:** Correctly generate and explain two-digit subtraction problems
-within 100.
-
-- [x] Implement problem generation for non-negative answers.
-- [x] Support subtraction with and without regrouping.
-- [x] Add a mode that specifically generates regrouping problems.
+- [x] Generate non-negative subtraction problems.
+- [x] Support problems with and without regrouping.
+- [x] Support regrouping-focused generation.
 - [x] Track tens and ones separately.
-- [x] Represent the exchange of one ten for ten ones explicitly.
-- [x] Calculate and expose each step of a worked solution.
-- [ ] Add difficulty settings and problem constraints.
-- [x] Add automated tests for arithmetic, regrouping, and edge cases.
+- [x] Represent exchanging one ten for ten ones.
+- [x] Calculate worked-solution steps.
+- [x] Implement difficulty settings and problem constraints.
+- [x] Add automated tests.
 
-**Initial target skill:** Problems such as `64 − 38 = 26`.
+**Acceptance criteria:** Generated problems respect their constraints, and mathematical results and regrouping steps are correct.
 
-**Acceptance criteria:** - Generated problems follow the selected
-constraints. - Answers and regrouping steps are mathematically
-correct. - The math module can be tested without rendering or launching
-Svelte. - Tests cover cases such as `64 − 38`, `52 − 27`, `70 − 46`, and
-subtraction without regrouping.
+## Milestone 2 — Visual regrouping workshop
 
-## Milestone 2 --- Visual regrouping workshop
-
-**Goal:** Teach why regrouping works through an interactive
-tens-and-ones model.
+**Status: Implemented; interaction refinements remain.**
 
 - [x] Display tens rods and individual ones.
-- [x] Let the learner exchange one ten for ten ones.
-- [x] Show the number before and after the exchange.
-- [ ] Guide the learner through subtracting ones first, then tens.
+- [x] Allow the learner to exchange one ten for ten ones.
+- [x] Show the number before and after regrouping.
 - [x] Provide optional hints.
-- [x] Provide a worked-example mode.
-- [x] Give encouraging, non-punitive feedback.
-- [x] Make the activity usable with a mouse and keyboard.
+- [x] Provide worked examples.
+- [x] Give supportive feedback.
+- [x] Support mouse and keyboard interaction.
+- [ ] Allow cubes and rods to move between the working tray and subtraction tray through direct interaction.
+- [ ] Verify the learner can independently demonstrate an exchange and apply it to a subtraction problem.
 
-**Acceptance criteria:** A learner can demonstrate that 64 is equivalent
-to 5 tens and 14 ones, then use that representation to solve `64 − 38`.
+**Acceptance criteria:** The learner can demonstrate that 64 is equivalent to 5 tens and 14 ones, then use that representation to solve 64 − 38.
 
-## Milestone 3 --- Core rescue-mission game loop
+## Milestone 3 — Core rescue-mission game
 
-**Goal:** Connect math practice to a simple, satisfying game loop.
+**Status: Implemented; continue testing and refinement.**
 
-- [ ] Create the home screen and mission screen.
-- [ ] Present one problem at a time.
-- [ ] Support answer entry and answer checking.
-- [ ] Offer hints and access to the regrouping workshop.
-- [ ] Award fish or another simple reward for participation and
-      progress.
-- [ ] Rescue a cat after a defined mission milestone.
-- [ ] Add a mission-complete screen.
-- [ ] Avoid timers and streak mechanics that create unnecessary
-      pressure.
+- [x] Home screen and mission navigation.
+- [x] Present one problem at a time.
+- [x] Answer entry and checking.
+- [x] Hints and workshop access.
+- [x] Fish rewards.
+- [x] Cat rescue and mission progression.
+- [x] Mission completion.
+- [x] Avoid timers and streak pressure.
 
-**Acceptance criteria:** The learner can start a mission, solve
-problems, receive supportive feedback, earn rewards, and rescue a cat.
+**Acceptance criteria:** A learner can complete a mission, receive supportive feedback, earn rewards, and rescue a cat.
 
-## Milestone 4 --- Cat collection
+## Milestone 4 — Profiles, saving, and cat collection
 
-**Goal:** Give the learner a longer-term collection goal.
+**Status: Profile management implemented; verify persistence and recovery.**
 
-- [ ] Define cat data separately from UI.
-- [ ] Create a starter roster of distinct cats.
-- [ ] Give each cat a name, appearance, and short personality
-      description.
-- [ ] Display locked and rescued cats clearly.
-- [ ] Unlock cats through transparent, predictable milestones.
-- [ ] Add a collection/encyclopedia screen.
-- [ ] Ensure collection rewards do not depend on random paid
-      mechanics.
+- [x] Create and select learner profiles.
+- [x] Support profile management.
+- [x] Separate profile-specific progress.
+- [x] Maintain cat and reward data.
+- [ ] Verify that all relevant learning and game progress is saved per profile.
+- [ ] Verify save recovery and invalid-data handling.
+- [ ] Complete parent-facing profile controls.
 
-**Acceptance criteria:** Rescued cats remain unlocked after restarting
-the game, and collection progress is easy to understand.
+**Acceptance criteria:** Each learner's progress and rescued cats remain associated with the correct profile.
 
-## Milestone 5 --- Sanctuary and decorations
+## Milestone 5 — Learning architecture and progress tracking
 
-**Goal:** Let the learner use earned rewards to personalize a cat
-sanctuary.
+**Priority: Next major development milestone.**
 
-- [ ] Create a sanctuary screen.
-- [ ] Add a small initial set of beds, toys, and scratching posts.
-- [ ] Allow purchases using earned in-game rewards only.
-- [ ] Show owned and not-yet-unlocked items.
-- [ ] Add simple placement or selection interactions.
-- [ ] Save sanctuary choices locally.
+**Goal:** Establish a reusable learning system that can track skills across multiple math tracks.
 
-**Acceptance criteria:** The learner can spend earned rewards on
-available decorations and see the sanctuary retain those choices.
+### Skill catalog
 
-## Milestone 6 --- Progress tracking and adaptive practice
+- [ ] Create a central skill catalog.
+- [ ] Give each skill a stable ID.
+- [ ] Define skill prerequisites and relationships.
+- [ ] Separate skills from missions and rewards.
+- [ ] Support multiple math tracks.
 
-**Goal:** Identify which subtraction skills need more practice and
-respond appropriately.
+Initial skill examples:
 
-- [ ] Track attempts and correct answers by skill.
-- [ ] Distinguish regrouping errors from calculation or input errors
-      where possible.
-- [ ] Track hint and worked-example usage.
-- [ ] Offer additional practice for skills that remain difficult.
-- [ ] Increase difficulty gradually after demonstrated understanding.
-- [ ] Include a simple parent-facing progress summary.
-- [ ] Keep progress data local to the device.
+- `operation.identify-addition`
+- `operation.identify-subtraction`
+- `operation.identify-multiplication`
+- `addition.within-100`
+- `subtraction.two-digit-regrouping`
+- `multiplication.equal-groups`
 
-**Acceptance criteria:** Practice responds to demonstrated skill rather
-than merely increasing difficulty after a fixed number of questions.
+### Attempt tracking
 
-## Milestone 7 --- Polish and release
+- [ ] Record the skill being practiced.
+- [ ] Record correct and incorrect attempts.
+- [ ] Distinguish independent answers from hint-assisted answers.
+- [ ] Record workshop and worked-example use.
+- [ ] Record repeated attempts and relevant error patterns.
+- [ ] Associate attempts with the active learner profile.
 
-**Goal:** Make the game reliable, accessible, and comfortable for
-repeated use.
+### Mastery tracking
 
-- [ ] Add cat animations and gentle sound effects.
-- [ ] Add settings for sound and reduced motion.
-- [ ] Check readability, contrast, and control sizes.
+- [ ] Track mastery separately for each skill.
+- [ ] Distinguish introduced, learning, developing, and independent.
+- [ ] Do not treat a worked example as independent mastery.
+- [ ] Do not erase established mastery because of one mistake.
+- [ ] Support parent overrides.
+
+### Parent progress summary
+
+- [ ] Show skills being practiced.
+- [ ] Show established strengths.
+- [ ] Show skills that may need more support.
+- [ ] Show recent progress without emphasizing scores or speed.
+
+**Acceptance criteria:** The application can describe what the learner has practiced, what they can do independently, and where additional support may help.
+
+## Milestone 6 — Adaptive practice and advancement
+
+**Priority: Build after the learning architecture.**
+
+**Goal:** Use evidence of understanding to recommend appropriate practice.
+
+- [ ] Identify skills that need prerequisite review.
+- [ ] Recommend guided practice after supported success.
+- [ ] Recognize repeated independent success.
+- [ ] Recommend gradual advancement when appropriate.
+- [ ] Offer review when a previously learned skill becomes difficult.
+- [ ] Allow the learner or parent to choose a different activity.
+- [ ] Keep recommendations separate from mission unlocks and game rewards.
+
+Start with simple, explainable rules rather than a complex adaptive algorithm.
+
+**Acceptance criteria:** Recommendations respond to demonstrated understanding, not simply a fixed number of correct answers.
+
+## Milestone 7 — Operation Decision learning pathway
+
+**Priority: High; develop before expanding the number of calculation tracks.**
+
+**Goal:** Help the learner understand what a math situation is asking and choose an appropriate operation.
+
+This is a cross-track learning strand. It connects addition, subtraction, and multiplication rather than belonging exclusively to any one of them.
+
+### Stage 1: Understand the situation
+
+- [ ] Present short, age-appropriate stories and everyday situations.
+- [ ] Identify what is known.
+- [ ] Identify what the question is asking.
+- [ ] Distinguish quantities, changes, and relationships.
+
+### Stage 2: Recognize mathematical relationships
+
+- [ ] Combining groups or finding a total.
+- [ ] Adding to an existing quantity.
+- [ ] Taking away or finding what remains.
+- [ ] Comparing two quantities or finding a difference.
+- [ ] Making equal groups.
+- [ ] Finding the total in equal groups.
+
+### Stage 3: Choose an operation
+
+- [ ] Choose addition, subtraction, or multiplication.
+- [ ] Explain the choice using the situation.
+- [ ] Avoid relying only on keyword matching.
+- [ ] Allow visual models to support the decision.
+- [ ] Distinguish choosing the correct operation from calculating the answer.
+
+### Stage 4: Represent the situation
+
+- [ ] Use objects, pictures, or diagrams.
+- [ ] Connect the model to an equation.
+- [ ] Identify the unknown quantity.
+- [ ] Explain how the equation represents the story.
+
+### Stage 5: Apply and generalize
+
+- [ ] Practice different story structures using familiar quantities.
+- [ ] Present problems where the same operation is used in different ways.
+- [ ] Present problems with similar wording that require different operations.
+- [ ] Gradually combine operation selection with independent calculation.
+
+**Acceptance criteria:** The learner can identify what a situation is asking, select an appropriate operation, and represent the situation with a model or equation.
+
+## Milestone 8 — Addition learning track
+
+**Goal:** Build addition understanding and calculation skills that connect with the operation decision pathway.
+
+- [ ] Implement an addition problem generator.
+- [ ] Define addition difficulty levels and constraints.
+- [ ] Create visual addition models.
+- [ ] Support addition within 100.
+- [ ] Include strategies for combining tens and ones.
+- [ ] Connect addition problems to story situations.
+- [ ] Integrate addition skills with the learning tracker.
+
+**Acceptance criteria:** Addition can be practiced independently and through appropriate story problems.
+
+## Milestone 9 — Multiplication learning track
+
+**Goal:** Introduce multiplication through visual understanding rather than memorization alone.
+
+### Learning progression
+
+1. **Equal groups:** Understand groups containing the same number of objects.
+2. **Repeated addition:** Connect equal groups to repeated addition.
+3. **Arrays:** Arrange objects into rows and columns.
+4. **Multiplication equations:** Connect models to multiplication notation.
+5. **Story problems:** Apply multiplication to real situations.
+6. **Fact development:** Build recall through understanding and repeated practice.
+
+- [ ] Implement a multiplication problem generator.
+- [ ] Define multiplication difficulty levels.
+- [ ] Create an Equal Groups workshop.
+- [ ] Create an Arrays workshop.
+- [ ] Connect multiplication to repeated addition.
+- [ ] Integrate multiplication skills with the learning tracker.
+- [ ] Connect multiplication story problems to operation selection.
+
+**Acceptance criteria:** The learner can represent multiplication using equal groups or arrays and explain what the equation means.
+
+## Milestone 10 — Game expansion and sanctuary
+
+**Goal:** Expand the cat-rescue experience without distracting from learning.
+
+- [ ] Expand the cat roster.
+- [ ] Add more habitats and decorations.
+- [ ] Add additional mission types.
+- [ ] Connect new content to learning milestones.
+- [ ] Keep rewards predictable and non-punitive.
+- [ ] Preserve existing rescued cats and progress.
+
+**Acceptance criteria:** New game content gives the learner meaningful goals without creating pressure or interfering with learning.
+
+## Milestone 11 — Polish and release
+
+- [ ] Add optional gentle sound effects and animations.
+- [ ] Add sound and reduced-motion settings.
+- [ ] Verify readability, contrast, and control sizes.
 - [ ] Test common Windows desktop resolutions.
 - [ ] Test keyboard and mouse interactions.
-- [ ] Verify save behavior and recovery from invalid saved data.
-- [ ] Check that the game works without an internet connection after
-      local setup.
-- [ ] Add a production build and verify it locally.
-- [ ] Document how to back up or reset local progress.
+- [ ] Verify profile-specific saving and recovery.
+- [ ] Verify offline operation after local setup.
+- [ ] Run and verify a production build.
+- [ ] Document backup and reset procedures.
 
-**Acceptance criteria:** The production build runs reliably in a desktop
-browser, saves progress, and contains no ads, purchases, or account
-requirements.
+**Acceptance criteria:** The application runs reliably in a desktop browser, retains local progress, and has no ads, purchases, or external account requirements.
 
 ---
 
-# Initial learning progression
+# Architectural principles
 
-The game should teach the concept in stages rather than immediately
-presenting mixed timed drills.
+Keep these responsibilities separate:
 
----
+| Area     | Responsibility                                                                  |
+| -------- | ------------------------------------------------------------------------------- |
+| Math     | Generate problems, calculate answers, provide mathematical models and solutions |
+| Learning | Track attempts, skills, mastery, prerequisites, and recommendations             |
+| Game     | Missions, cat rescues, rewards, habitats, and unlocks                           |
+| Profiles | Identify the active learner and associate their progress                        |
+| Storage  | Persist and recover profile-specific data                                       |
+| UI       | Present activities, feedback, and progress                                      |
 
-Stage Example Learning objective
+A learning recommendation should not directly award a cat or remove a game unlock. The learning system recommends what to practice; the game system controls missions and rewards.
 
----
+The learning system should also avoid depending on a particular math operation. It should be possible to add another track without rewriting the tracker.
 
-1\. Subtract tens `64 − 30` Understand tens
+# Recommended project structure
 
-2\. Subtract ones `64 − 4` Understand ones
-
-3\. Regroup visually `64 − 8` Exchange one ten for
-ten ones
-
-4\. Combine `64 − 38` Apply regrouping to
-two-digit subtraction
-
-5\. Generalize `73 − 46` Apply the method to new
-numbers
-
-6\. Mixed practice Varied problems within Build flexible,
-100 independent fluency
-
----
-
-Do not assume that a correct answer alone demonstrates understanding.
-The learner should have opportunities to explain or show the exchange
-using the visual model.
-
-# Initial scope: first playable version
-
-The first playable version should stay deliberately small:
-
-1.  A home screen with a clear **Start Rescue** action.
-2.  A regrouping-focused problem generator.
-3.  An interactive tens-and-ones workshop.
-4.  Answer entry, hints, and worked steps.
-5.  A small set of collectible cats.
-6.  A simple fish reward.
-7.  Local save data.
-
-Defer elaborate environments, large collections, complex animations, and
-adaptive algorithms until the core learning loop has been tested with
-the child.
-
-# Development conventions
-
-- Keep math and progression logic independent of Svelte components.
-- Use descriptive function and variable names.
-- Prefer small, focused modules and components.
-- Format with Prettier before committing.
-- Add tests for math logic before building UI around it.
-- Keep content such as cats, rewards, and problem constraints in data
-  files where practical.
-- Do not introduce a backend or external service without a clear need.
-- Update this roadmap as milestones and acceptance criteria change.
-
-## Useful commands
-
-```bash
-# Install dependencies
-npm install
-
-# Start local development server
-npm run dev
-
-# Run production build
-npm run build
-
-# Preview production build
-npm run preview
-
-# Format project files
-npx prettier --write .
+```text
+src/lib/
+├── math/
+│   ├── addition/
+│   ├── subtraction/
+│   └── multiplication/
+├── learning/
+│   ├── skills.js
+│   ├── learning-state.js
+│   ├── attempt-tracker.js
+│   ├── mastery.js
+│   └── adaptive-progression.js
+├── game/
+│   ├── missions.js
+│   ├── progression.js
+│   └── rewards.js
+├── profiles/
+├── storage/
+└── components/
 ```
 
----
+Add modules as they are needed; this is a target organization, not a requirement to create empty files in advance.
 
-**Guiding principle:** Make the math understandable, make the cats
-delightful, and make progress feel rewarding.
+# Immediate next steps
+
+1. Update the roadmap and commit the revised plan.
+2. Design the skill catalog, including operation-decision skills.
+3. Write tests for attempt tracking and mastery evidence.
+4. Implement the learning tracker for the existing subtraction activities.
+5. Add simple, explainable adaptive recommendations.
+6. Build the first Operation Decision activity.
+7. Expand into addition and then multiplication, reusing the learning infrastructure.
+
+**Guiding principle:** Make the math understandable, make the cats delightful, and make progress feel rewarding.
 </file>
 
 <file path="structure.txt">

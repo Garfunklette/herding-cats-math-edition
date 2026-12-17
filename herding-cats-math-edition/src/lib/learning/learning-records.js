@@ -74,6 +74,39 @@ function createEmptyRecords(profileId) {
 }
 
 /**
+ * Checks whether a saved attempt has the expected structure.
+ *
+ * @param {unknown} attempt
+ * @returns {boolean}
+ */
+function isValidAttempt(attempt) {
+  if (!attempt || typeof attempt !== "object") {
+    return false;
+  }
+
+  const item = /** @type {LearningAttempt} */ (attempt);
+
+  return (
+    typeof item.id === "string" &&
+    item.id.length > 0 &&
+    typeof item.skillId === "string" &&
+    getSkillById(item.skillId) !== undefined &&
+    (item.activityId === null || typeof item.activityId === "string") &&
+    (item.problemId === null || typeof item.problemId === "string") &&
+    typeof item.correct === "boolean" &&
+    ["independent", "supported"].includes(item.supportLevel) &&
+    Number.isInteger(item.hintsUsed) &&
+    item.hintsUsed >= 0 &&
+    typeof item.usedWorkedExample === "boolean" &&
+    typeof item.usedVisualAid === "boolean" &&
+    Number.isInteger(item.attempts) &&
+    item.attempts >= 1 &&
+    typeof item.completedAt === "string" &&
+    !Number.isNaN(Date.parse(item.completedAt))
+  );
+}
+
+/**
  * Checks whether stored learning data has a supported structure.
  *
  * @param {unknown} data
@@ -93,7 +126,8 @@ function isValidRecords(data, profileId) {
     Array.isArray(records.attempts) &&
     records.skillProgress !== null &&
     typeof records.skillProgress === "object" &&
-    !Array.isArray(records.skillProgress)
+    !Array.isArray(records.skillProgress) &&
+    records.attempts.every(isValidAttempt)
   );
 }
 
@@ -129,7 +163,7 @@ export function getLearningRecords() {
     return records;
   } catch (error) {
     console.warn("Could not load learning records:", error);
-    return createEmptyRecords("unavailable");
+    throw error;
   }
 }
 
@@ -222,15 +256,11 @@ export function recordLearningAttempt({
 
   const records = getLearningRecords();
 
-  if (records.profileId === "unavailable") {
-    return null;
-  }
-
   const completedAt = new Date().toISOString();
 
   /** @type {LearningAttempt} */
   const newAttempt = {
-    id: `${Date.now()}-${records.attempts.length}`,
+    id: crypto.randomUUID(),
     skillId,
     activityId,
     problemId,

@@ -9,22 +9,22 @@ import {
 
 import { getAttemptsBySkill } from "./learning-records.js";
 
-const storage = new Map();
+import { createLocalStorageMock } from "./test-storage.js";
+
+const profileState = vi.hoisted(() => ({
+  activeProfile: { id: "learner-1" },
+}));
+
+vi.mock("../profiles/profile-manager.js", () => ({
+  getActiveProfile: () => profileState.activeProfile,
+}));
+
+const storageMock = createLocalStorageMock();
 
 beforeEach(() => {
-  storage.clear();
-
-  vi.stubGlobal("localStorage", {
-    getItem: (key) => storage.get(key) ?? null,
-
-    setItem: (key, value) => {
-      storage.set(key, String(value));
-    },
-
-    removeItem: (key) => {
-      storage.delete(key);
-    },
-  });
+  storageMock.clear();
+  vi.stubGlobal("localStorage", storageMock);
+  profileState.activeProfile = { id: "learner-1" };
 });
 
 describe("Learning evidence", () => {
@@ -137,5 +137,92 @@ describe("Learning evidence", () => {
     });
 
     expect(attempt.supportLevel).toBe("supported");
+  });
+
+  it("tracks correct operation selection separately from calculation", () => {
+    recordLearningEvidence({
+      ...validResult,
+      skillId: "operation-selection-add-subtract",
+      correct: true,
+    });
+
+    recordLearningEvidence({
+      ...validResult,
+      skillId: "subtraction-two-digit-regrouping",
+      correct: true,
+    });
+
+    const selection = getAttemptsBySkill("operation-selection-add-subtract");
+    const calculation = getAttemptsBySkill("subtraction-two-digit-regrouping");
+
+    expect(selection[0].correct).toBe(true);
+    expect(calculation[0].correct).toBe(true);
+  });
+
+  it("tracks correct operation selection when calculation is incorrect", () => {
+    recordLearningEvidence({
+      ...validResult,
+      skillId: "operation-selection-add-subtract",
+      correct: true,
+    });
+
+    recordLearningEvidence({
+      ...validResult,
+      skillId: "subtraction-two-digit-regrouping",
+      correct: false,
+    });
+
+    expect(
+      getAttemptsBySkill("operation-selection-add-subtract")[0].correct,
+    ).toBe(true);
+
+    expect(
+      getAttemptsBySkill("subtraction-two-digit-regrouping")[0].correct,
+    ).toBe(false);
+  });
+
+  it("tracks incorrect operation selection when calculation is correct", () => {
+    recordLearningEvidence({
+      ...validResult,
+      skillId: "operation-selection-add-subtract",
+      correct: false,
+    });
+
+    recordLearningEvidence({
+      ...validResult,
+      skillId: "subtraction-two-digit-regrouping",
+      correct: true,
+    });
+
+    expect(
+      getAttemptsBySkill("operation-selection-add-subtract")[0].correct,
+    ).toBe(false);
+
+    expect(
+      getAttemptsBySkill("subtraction-two-digit-regrouping")[0].correct,
+    ).toBe(true);
+  });
+
+  it("tracks support for operation selection independently from calculation", () => {
+    recordLearningEvidence({
+      ...validResult,
+      skillId: "operation-selection-add-subtract",
+      correct: true,
+      hintsUsed: 1,
+    });
+
+    recordLearningEvidence({
+      ...validResult,
+      skillId: "subtraction-two-digit-regrouping",
+      correct: true,
+      hintsUsed: 0,
+      usedVisualAid: true,
+    });
+
+    const selection = getAttemptsBySkill("operation-selection-add-subtract");
+    const calculation = getAttemptsBySkill("subtraction-two-digit-regrouping");
+
+    expect(selection[0].supportLevel).toBe("supported");
+    expect(calculation[0].supportLevel).toBe("independent");
   });
 });
