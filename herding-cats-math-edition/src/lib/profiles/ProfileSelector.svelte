@@ -8,6 +8,7 @@
     createProfile,
     renameProfile,
     deleteProfile,
+    setProfileProtection,
   } from "./profile-manager.js";
 
   import { switchProfile } from "../game/game-state.svelte.js";
@@ -26,6 +27,8 @@
   let deleteTargetName = $state("");
   let deleteTargetId = $state("");
 
+  let selectedProtectionProfileId = $state("");
+
   //props
   let { onProfileChanged } = $props();
 
@@ -35,6 +38,7 @@
     activeProfile = getActiveProfile();
     selectedProfileId = activeProfile?.id ?? "";
     renameName = activeProfile?.name ?? "";
+    selectedProtectionProfileId = profiles[0]?.id ?? "";
 
     const inactiveProfiles = profiles.filter(
       (profile) => profile.id !== activeProfile?.id,
@@ -100,6 +104,26 @@
       }
     } catch (error) {
       message = error.message;
+    }
+  }
+
+  function toggleProfileProtection() {
+    const profile = profiles.find((p) => p.id === selectedProtectionProfileId);
+
+    if (!profile) return;
+
+    const newProtectionState = !profile.protected;
+
+    const success = setProfileProtection(profile.id, newProtectionState);
+
+    if (success) {
+      refreshProfiles();
+
+      message = newProtectionState
+        ? `${profile.name} is now protected.`
+        : `${profile.name} is no longer protected.`;
+    } else {
+      message = "Could not update profile protection.";
     }
   }
 
@@ -186,6 +210,31 @@
       <input id="rename-profile" bind:value={renameName} maxlength="30" />
 
       <button onclick={updateProfileName}> Rename Profile </button>
+    </section>
+
+    <section>
+      <h3>Profile Protection</h3>
+
+      <label for="protection-profile">Select profile</label>
+
+      <select id="protection-profile" bind:value={selectedProtectionProfileId}>
+        {#each profiles as profile (profile.id)}
+          <option value={profile.id}>
+            {profile.name}
+            {profile.protected ? " (Protected)" : ""}
+          </option>
+        {/each}
+      </select>
+
+      {#if profiles.find((p) => p.id === selectedProtectionProfileId)?.protected}
+        <p>🔒 This profile is protected from deletion.</p>
+
+        <button onclick={toggleProfileProtection}> Unlock Profile </button>
+      {:else}
+        <p>This profile can currently be deleted.</p>
+
+        <button onclick={toggleProfileProtection}> 🔒 Protect Profile </button>
+      {/if}
     </section>
 
     <section>

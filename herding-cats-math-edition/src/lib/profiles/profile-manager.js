@@ -8,11 +8,13 @@ const DEFAULT_PROFILES = [
     id: "learner-1",
     name: "Learner",
     type: "learner",
+    protected: true,
   },
   {
     id: "development-test",
     name: "Development Test",
     type: "test",
+    protected: false,
   },
 ];
 
@@ -33,6 +35,21 @@ export function initializeProfiles() {
         data.profiles.length > 0 &&
         data.profiles.some((p) => p.id === data.activeProfileId)
       ) {
+        const updatedProfiles = data.profiles.map((profile) => ({
+          ...profile,
+          protected: profile.protected ?? profile.type === "learner",
+        }));
+
+        const needsUpdate = data.profiles.some(
+          (profile, index) =>
+            profile.protected !== updatedProfiles[index].protected,
+        );
+
+        if (needsUpdate) {
+          data.profiles = updatedProfiles;
+          saveProfiles(data);
+        }
+
         return data;
       }
     }
@@ -125,6 +142,7 @@ export function createProfile(name, type = "learner") {
     id: crypto.randomUUID(),
     name: cleanName,
     type,
+    protected: type === "learner",
   };
 
   data.profiles.push(profile);
@@ -173,6 +191,25 @@ export function renameProfile(profileId, newName) {
 }
 
 /**
+ * Change a profile's deletion protection.
+ */
+export function setProfileProtection(profileId, protectedState) {
+  if (typeof protectedState !== "boolean") {
+    return false;
+  }
+
+  const data = initializeProfiles();
+
+  const profile = data.profiles.find((p) => p.id === profileId);
+
+  if (!profile) return false;
+
+  profile.protected = protectedState;
+
+  return saveProfiles(data);
+}
+
+/**
  * Delete an inactive profile and its saved game progress.
  *
  * Safeguards:
@@ -193,6 +230,13 @@ export function deleteProfile(profileId) {
     return {
       success: false,
       message: "Switch to another profile before deleting this one.",
+    };
+  }
+
+  if (profile.protected) {
+    return {
+      success: false,
+      message: "This profile is protected. Unprotect it before deletion.",
     };
   }
 

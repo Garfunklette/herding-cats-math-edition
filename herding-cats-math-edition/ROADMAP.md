@@ -1,369 +1,338 @@
-# Herding Cats: Math Edition --- Development Roadmap
+# Herding Cats: Math Edition — Development Roadmap
 
-**Project folder:** `herding-cats-math-edition`\
-**Display name:** Herding Cats: Math Edition\
-**Status:** Planning\
-**Target platform:** Windows PC, running locally in a browser\
+**Project:** `herding-cats-math-edition`  
+**Display name:** Herding Cats: Math Edition  
+**Status:** Active development  
+**Target platform:** Windows PC, running locally in a browser  
 **Stack:** Svelte 5, JavaScript, Vite, Prettier
 
 ## Product vision
 
-Build a cozy, engaging cat-collection adventure that helps a
-7--8-year-old learner understand and become confident with two-digit
-subtraction within 100, especially subtraction requiring regrouping (for
-example, `64 − 38`).
+Build a cozy, engaging cat-rescue adventure that helps a young learner develop mathematical understanding and confidence.
 
-The game should teach the underlying place-value concept---not just
-drill answers. A learner should be able to see and manipulate tens and
-ones, exchange one ten for ten ones, and then complete the subtraction.
+The game should teach mathematical concepts, not just drill answers. Learners should be able to manipulate visual models, explain their thinking, and gradually apply what they know to new problems.
+
+The initial focus is arithmetic within 100, with an emphasis on understanding addition, subtraction, multiplication, and when to use each operation.
 
 ## Product principles
 
-- **Learning before speed:** No countdowns or speed pressure in core
-  learning activities.
-- **Explain, don't punish:** Incorrect answers trigger supportive
-  hints and optional worked examples.
-- **Visual place value:** Make tens and ones concrete and manipulable.
-- **Reward persistence:** Reward attempts, learning progress, and
-  completed missions---not only perfect first attempts.
-- **Child-friendly independence:** Clear instructions, large controls,
-  readable text, and simple navigation.
-- **No monetization pressure:** No ads, in-app purchases,
-  subscriptions, loot boxes, or external account requirement.
-- **Local-first:** Save progress on the device; no backend is required
-  for the initial release.
-- **Modular code:** Keep math logic independent from Svelte UI
-  components.
-
-## Technology decisions
+- **Learning before speed:** No countdowns or speed pressure.
+- **Explain, don't punish:** Incorrect answers trigger supportive guidance.
+- **Visual mathematics:** Use manipulatives, diagrams, and models.
+- **Reward persistence:** Reward participation, learning, and mission completion.
+- **Child-friendly independence:** Clear instructions, readable text, and simple navigation.
+- **Local-first:** Keep profiles and progress on the device.
+- **Modular code:** Keep math, learning, and game logic independent of Svelte components.
+- **Learner agency:** Allow the learner to revisit skills and choose activities without making recommendations feel like restrictions.
 
 ---
 
-Area Decision
+# Development roadmap
 
----
+## Milestone 0 — Project foundation
 
-Framework Svelte 5
+**Status: Implemented; documentation and final verification remain.**
 
-Language JavaScript
+- [x] Create the Vite/Svelte project.
+- [x] Configure Prettier.
+- [x] Initialize Git.
+- [x] Establish the application structure.
+- [x] Implement the application shell and navigation.
+- [x] Add README setup instructions.
 
-Build tool Vite
+**Acceptance criteria:** A fresh checkout can be installed, started, and built successfully.
 
-Formatting Prettier with
-`prettier-plugin-svelte`
+## Milestone 1 — Subtraction learning engine
 
-Editor Visual Studio Code
+**Status: Implemented.**
 
-Initial rendering Svelte components, HTML, CSS, and
-SVG
-
-State Svelte 5 runes where reactive state
-is needed
-
-Persistence `localStorage` initially
-
-Routing Simple in-app screen navigation
-initially
-
-Game engine No separate engine initially;
-reassess Phaser if the game needs
-complex scenes, physics, or
-collision detection
-
-Hosting Runs locally in a browser; static
-hosting such as GitHub Pages can be
-considered later
-
----
-
-## Proposed project structure
-
-```text
-herding-cats-math-edition/
-├── public/
-│   └── assets/
-│       ├── cats/
-│       ├── environments/
-│       ├── items/
-│       └── sounds/
-├── src/
-│   ├── lib/
-│   │   ├── math/
-│   │   │   ├── problem-generator.js
-│   │   │   ├── regrouping.js
-│   │   │   └── difficulty.js
-│   │   ├── game/
-│   │   │   ├── progression.js
-│   │   │   ├── rewards.js
-│   │   │   └── missions.js
-│   │   ├── collection/
-│   │   │   ├── cats.js
-│   │   │   ├── habitats.js
-│   │   │   └── inventory.js
-│   │   └── storage/
-│   │       └── save-manager.js
-│   ├── components/
-│   │   ├── math/
-│   │   │   ├── MathProblem.svelte
-│   │   │   ├── BaseTenBlocks.svelte
-│   │   │   └── RegroupingWorkshop.svelte
-│   │   ├── cats/
-│   │   │   ├── CatCard.svelte
-│   │   │   └── CatCollection.svelte
-│   │   └── sanctuary/
-│   │       └── Sanctuary.svelte
-│   ├── routes/
-│   │   ├── Home.svelte
-│   │   ├── RescueMission.svelte
-│   │   ├── Collection.svelte
-│   │   └── Sanctuary.svelte
-│   ├── App.svelte
-│   ├── app.css
-│   └── main.js
-├── .vscode/
-│   └── settings.json
-├── .prettierrc
-├── .prettierignore
-├── index.html
-├── package.json
-└── ROADMAP.md
-```
-
-This is a proposed structure, not a requirement to create every file at
-project initialization. Add modules when their features are implemented.
-
----
-
-# Development milestones
-
-## Milestone 0 --- Project foundation
-
-**Goal:** Create a clean, runnable Svelte project with consistent
-formatting.
-
-- [x] Create the Vite project using the Svelte template.
-- [x] Use the folder/repository name `herding-cats-math-edition`.
-- [x] Confirm the project runs locally with `npm run dev`.
-- [x] Install and configure Prettier and `prettier-plugin-svelte`.
-- [x] Add VS Code format-on-save settings.
-- [x] Add a `.gitignore` and initialize Git.
-- [x] Set the page title to **Herding Cats: Math Edition**.
-- [ ] Create a simple responsive application shell.
-- [ ] Add a README with setup and run instructions.
-
-**Acceptance criteria:** A fresh checkout can be installed with
-`npm install` and started with `npm run dev`; Svelte files format
-correctly.
-
-## Milestone 1 --- Subtraction learning engine
-
-**Goal:** Correctly generate and explain two-digit subtraction problems
-within 100.
-
-- [x] Implement problem generation for non-negative answers.
-- [x] Support subtraction with and without regrouping.
-- [x] Add a mode that specifically generates regrouping problems.
+- [x] Generate non-negative subtraction problems.
+- [x] Support problems with and without regrouping.
+- [x] Support regrouping-focused generation.
 - [x] Track tens and ones separately.
-- [x] Represent the exchange of one ten for ten ones explicitly.
-- [x] Calculate and expose each step of a worked solution.
-- [ ] Add difficulty settings and problem constraints.
-- [x] Add automated tests for arithmetic, regrouping, and edge cases.
+- [x] Represent exchanging one ten for ten ones.
+- [x] Calculate worked-solution steps.
+- [x] Implement difficulty settings and problem constraints.
+- [x] Add automated tests.
 
-**Initial target skill:** Problems such as `64 − 38 = 26`.
+**Acceptance criteria:** Generated problems respect their constraints, and mathematical results and regrouping steps are correct.
 
-**Acceptance criteria:** - Generated problems follow the selected
-constraints. - Answers and regrouping steps are mathematically
-correct. - The math module can be tested without rendering or launching
-Svelte. - Tests cover cases such as `64 − 38`, `52 − 27`, `70 − 46`, and
-subtraction without regrouping.
+## Milestone 2 — Visual regrouping workshop
 
-## Milestone 2 --- Visual regrouping workshop
-
-**Goal:** Teach why regrouping works through an interactive
-tens-and-ones model.
+**Status: Implemented; interaction refinements remain.**
 
 - [x] Display tens rods and individual ones.
-- [x] Let the learner exchange one ten for ten ones.
-- [x] Show the number before and after the exchange.
-- [ ] Guide the learner through subtracting ones first, then tens.
+- [x] Allow the learner to exchange one ten for ten ones.
+- [x] Show the number before and after regrouping.
 - [x] Provide optional hints.
-- [x] Provide a worked-example mode.
-- [x] Give encouraging, non-punitive feedback.
-- [x] Make the activity usable with a mouse and keyboard.
+- [x] Provide worked examples.
+- [x] Give supportive feedback.
+- [x] Support mouse and keyboard interaction.
+- [ ] Allow cubes and rods to move between the working tray and subtraction tray through direct interaction.
+- [ ] Verify the learner can independently demonstrate an exchange and apply it to a subtraction problem.
 
-**Acceptance criteria:** A learner can demonstrate that 64 is equivalent
-to 5 tens and 14 ones, then use that representation to solve `64 − 38`.
+**Acceptance criteria:** The learner can demonstrate that 64 is equivalent to 5 tens and 14 ones, then use that representation to solve 64 − 38.
 
-## Milestone 3 --- Core rescue-mission game loop
+## Milestone 3 — Core rescue-mission game
 
-**Goal:** Connect math practice to a simple, satisfying game loop.
+**Status: Implemented; continue testing and refinement.**
 
-- [ ] Create the home screen and mission screen.
-- [ ] Present one problem at a time.
-- [ ] Support answer entry and answer checking.
-- [ ] Offer hints and access to the regrouping workshop.
-- [ ] Award fish or another simple reward for participation and
-      progress.
-- [ ] Rescue a cat after a defined mission milestone.
-- [ ] Add a mission-complete screen.
-- [ ] Avoid timers and streak mechanics that create unnecessary
-      pressure.
+- [x] Home screen and mission navigation.
+- [x] Present one problem at a time.
+- [x] Answer entry and checking.
+- [x] Hints and workshop access.
+- [x] Fish rewards.
+- [x] Cat rescue and mission progression.
+- [x] Mission completion.
+- [x] Avoid timers and streak pressure.
 
-**Acceptance criteria:** The learner can start a mission, solve
-problems, receive supportive feedback, earn rewards, and rescue a cat.
+**Acceptance criteria:** A learner can complete a mission, receive supportive feedback, earn rewards, and rescue a cat.
 
-## Milestone 4 --- Cat collection
+## Milestone 4 — Profiles, saving, and cat collection
 
-**Goal:** Give the learner a longer-term collection goal.
+**Status: Profile management implemented; verify persistence and recovery.**
 
-- [ ] Define cat data separately from UI.
-- [ ] Create a starter roster of distinct cats.
-- [ ] Give each cat a name, appearance, and short personality
-      description.
-- [ ] Display locked and rescued cats clearly.
-- [ ] Unlock cats through transparent, predictable milestones.
-- [ ] Add a collection/encyclopedia screen.
-- [ ] Ensure collection rewards do not depend on random paid
-      mechanics.
+- [x] Create and select learner profiles.
+- [x] Support profile management.
+- [x] Separate profile-specific progress.
+- [x] Maintain cat and reward data.
+- [ ] Verify that all relevant learning and game progress is saved per profile.
+- [ ] Verify save recovery and invalid-data handling.
+- [ ] Complete parent-facing profile controls.
 
-**Acceptance criteria:** Rescued cats remain unlocked after restarting
-the game, and collection progress is easy to understand.
+**Acceptance criteria:** Each learner's progress and rescued cats remain associated with the correct profile.
 
-## Milestone 5 --- Sanctuary and decorations
+## Milestone 5 — Learning architecture and progress tracking
 
-**Goal:** Let the learner use earned rewards to personalize a cat
-sanctuary.
+**Priority: Next major development milestone.**
 
-- [ ] Create a sanctuary screen.
-- [ ] Add a small initial set of beds, toys, and scratching posts.
-- [ ] Allow purchases using earned in-game rewards only.
-- [ ] Show owned and not-yet-unlocked items.
-- [ ] Add simple placement or selection interactions.
-- [ ] Save sanctuary choices locally.
+**Goal:** Establish a reusable learning system that can track skills across multiple math tracks.
 
-**Acceptance criteria:** The learner can spend earned rewards on
-available decorations and see the sanctuary retain those choices.
+### Skill catalog
 
-## Milestone 6 --- Progress tracking and adaptive practice
+- [ ] Create a central skill catalog.
+- [ ] Give each skill a stable ID.
+- [ ] Define skill prerequisites and relationships.
+- [ ] Separate skills from missions and rewards.
+- [ ] Support multiple math tracks.
 
-**Goal:** Identify which subtraction skills need more practice and
-respond appropriately.
+Initial skill examples:
 
-- [ ] Track attempts and correct answers by skill.
-- [ ] Distinguish regrouping errors from calculation or input errors
-      where possible.
-- [ ] Track hint and worked-example usage.
-- [ ] Offer additional practice for skills that remain difficult.
-- [ ] Increase difficulty gradually after demonstrated understanding.
-- [ ] Include a simple parent-facing progress summary.
-- [ ] Keep progress data local to the device.
+- `operation.identify-addition`
+- `operation.identify-subtraction`
+- `operation.identify-multiplication`
+- `addition.within-100`
+- `subtraction.two-digit-regrouping`
+- `multiplication.equal-groups`
 
-**Acceptance criteria:** Practice responds to demonstrated skill rather
-than merely increasing difficulty after a fixed number of questions.
+### Attempt tracking
 
-## Milestone 7 --- Polish and release
+- [ ] Record the skill being practiced.
+- [ ] Record correct and incorrect attempts.
+- [ ] Distinguish independent answers from hint-assisted answers.
+- [ ] Record workshop and worked-example use.
+- [ ] Record repeated attempts and relevant error patterns.
+- [ ] Associate attempts with the active learner profile.
 
-**Goal:** Make the game reliable, accessible, and comfortable for
-repeated use.
+### Mastery tracking
 
-- [ ] Add cat animations and gentle sound effects.
-- [ ] Add settings for sound and reduced motion.
-- [ ] Check readability, contrast, and control sizes.
+- [ ] Track mastery separately for each skill.
+- [ ] Distinguish introduced, learning, developing, and independent.
+- [ ] Do not treat a worked example as independent mastery.
+- [ ] Do not erase established mastery because of one mistake.
+- [ ] Support parent overrides.
+
+### Parent progress summary
+
+- [ ] Show skills being practiced.
+- [ ] Show established strengths.
+- [ ] Show skills that may need more support.
+- [ ] Show recent progress without emphasizing scores or speed.
+
+**Acceptance criteria:** The application can describe what the learner has practiced, what they can do independently, and where additional support may help.
+
+## Milestone 6 — Adaptive practice and advancement
+
+**Priority: Build after the learning architecture.**
+
+**Goal:** Use evidence of understanding to recommend appropriate practice.
+
+- [ ] Identify skills that need prerequisite review.
+- [ ] Recommend guided practice after supported success.
+- [ ] Recognize repeated independent success.
+- [ ] Recommend gradual advancement when appropriate.
+- [ ] Offer review when a previously learned skill becomes difficult.
+- [ ] Allow the learner or parent to choose a different activity.
+- [ ] Keep recommendations separate from mission unlocks and game rewards.
+
+Start with simple, explainable rules rather than a complex adaptive algorithm.
+
+**Acceptance criteria:** Recommendations respond to demonstrated understanding, not simply a fixed number of correct answers.
+
+## Milestone 7 — Operation Decision learning pathway
+
+**Priority: High; develop before expanding the number of calculation tracks.**
+
+**Goal:** Help the learner understand what a math situation is asking and choose an appropriate operation.
+
+This is a cross-track learning strand. It connects addition, subtraction, and multiplication rather than belonging exclusively to any one of them.
+
+### Stage 1: Understand the situation
+
+- [ ] Present short, age-appropriate stories and everyday situations.
+- [ ] Identify what is known.
+- [ ] Identify what the question is asking.
+- [ ] Distinguish quantities, changes, and relationships.
+
+### Stage 2: Recognize mathematical relationships
+
+- [ ] Combining groups or finding a total.
+- [ ] Adding to an existing quantity.
+- [ ] Taking away or finding what remains.
+- [ ] Comparing two quantities or finding a difference.
+- [ ] Making equal groups.
+- [ ] Finding the total in equal groups.
+
+### Stage 3: Choose an operation
+
+- [ ] Choose addition, subtraction, or multiplication.
+- [ ] Explain the choice using the situation.
+- [ ] Avoid relying only on keyword matching.
+- [ ] Allow visual models to support the decision.
+- [ ] Distinguish choosing the correct operation from calculating the answer.
+
+### Stage 4: Represent the situation
+
+- [ ] Use objects, pictures, or diagrams.
+- [ ] Connect the model to an equation.
+- [ ] Identify the unknown quantity.
+- [ ] Explain how the equation represents the story.
+
+### Stage 5: Apply and generalize
+
+- [ ] Practice different story structures using familiar quantities.
+- [ ] Present problems where the same operation is used in different ways.
+- [ ] Present problems with similar wording that require different operations.
+- [ ] Gradually combine operation selection with independent calculation.
+
+**Acceptance criteria:** The learner can identify what a situation is asking, select an appropriate operation, and represent the situation with a model or equation.
+
+## Milestone 8 — Addition learning track
+
+**Goal:** Build addition understanding and calculation skills that connect with the operation decision pathway.
+
+- [ ] Implement an addition problem generator.
+- [ ] Define addition difficulty levels and constraints.
+- [ ] Create visual addition models.
+- [ ] Support addition within 100.
+- [ ] Include strategies for combining tens and ones.
+- [ ] Connect addition problems to story situations.
+- [ ] Integrate addition skills with the learning tracker.
+
+**Acceptance criteria:** Addition can be practiced independently and through appropriate story problems.
+
+## Milestone 9 — Multiplication learning track
+
+**Goal:** Introduce multiplication through visual understanding rather than memorization alone.
+
+### Learning progression
+
+1. **Equal groups:** Understand groups containing the same number of objects.
+2. **Repeated addition:** Connect equal groups to repeated addition.
+3. **Arrays:** Arrange objects into rows and columns.
+4. **Multiplication equations:** Connect models to multiplication notation.
+5. **Story problems:** Apply multiplication to real situations.
+6. **Fact development:** Build recall through understanding and repeated practice.
+
+- [ ] Implement a multiplication problem generator.
+- [ ] Define multiplication difficulty levels.
+- [ ] Create an Equal Groups workshop.
+- [ ] Create an Arrays workshop.
+- [ ] Connect multiplication to repeated addition.
+- [ ] Integrate multiplication skills with the learning tracker.
+- [ ] Connect multiplication story problems to operation selection.
+
+**Acceptance criteria:** The learner can represent multiplication using equal groups or arrays and explain what the equation means.
+
+## Milestone 10 — Game expansion and sanctuary
+
+**Goal:** Expand the cat-rescue experience without distracting from learning.
+
+- [ ] Expand the cat roster.
+- [ ] Add more habitats and decorations.
+- [ ] Add additional mission types.
+- [ ] Connect new content to learning milestones.
+- [ ] Keep rewards predictable and non-punitive.
+- [ ] Preserve existing rescued cats and progress.
+
+**Acceptance criteria:** New game content gives the learner meaningful goals without creating pressure or interfering with learning.
+
+## Milestone 11 — Polish and release
+
+- [ ] Add optional gentle sound effects and animations.
+- [ ] Add sound and reduced-motion settings.
+- [ ] Verify readability, contrast, and control sizes.
 - [ ] Test common Windows desktop resolutions.
 - [ ] Test keyboard and mouse interactions.
-- [ ] Verify save behavior and recovery from invalid saved data.
-- [ ] Check that the game works without an internet connection after
-      local setup.
-- [ ] Add a production build and verify it locally.
-- [ ] Document how to back up or reset local progress.
+- [ ] Verify profile-specific saving and recovery.
+- [ ] Verify offline operation after local setup.
+- [ ] Run and verify a production build.
+- [ ] Document backup and reset procedures.
 
-**Acceptance criteria:** The production build runs reliably in a desktop
-browser, saves progress, and contains no ads, purchases, or account
-requirements.
+**Acceptance criteria:** The application runs reliably in a desktop browser, retains local progress, and has no ads, purchases, or external account requirements.
 
 ---
 
-# Initial learning progression
+# Architectural principles
 
-The game should teach the concept in stages rather than immediately
-presenting mixed timed drills.
+Keep these responsibilities separate:
 
----
+| Area     | Responsibility                                                                  |
+| -------- | ------------------------------------------------------------------------------- |
+| Math     | Generate problems, calculate answers, provide mathematical models and solutions |
+| Learning | Track attempts, skills, mastery, prerequisites, and recommendations             |
+| Game     | Missions, cat rescues, rewards, habitats, and unlocks                           |
+| Profiles | Identify the active learner and associate their progress                        |
+| Storage  | Persist and recover profile-specific data                                       |
+| UI       | Present activities, feedback, and progress                                      |
 
-Stage Example Learning objective
+A learning recommendation should not directly award a cat or remove a game unlock. The learning system recommends what to practice; the game system controls missions and rewards.
 
----
+The learning system should also avoid depending on a particular math operation. It should be possible to add another track without rewriting the tracker.
 
-1\. Subtract tens `64 − 30` Understand tens
+# Recommended project structure
 
-2\. Subtract ones `64 − 4` Understand ones
-
-3\. Regroup visually `64 − 8` Exchange one ten for
-ten ones
-
-4\. Combine `64 − 38` Apply regrouping to
-two-digit subtraction
-
-5\. Generalize `73 − 46` Apply the method to new
-numbers
-
-6\. Mixed practice Varied problems within Build flexible,
-100 independent fluency
-
----
-
-Do not assume that a correct answer alone demonstrates understanding.
-The learner should have opportunities to explain or show the exchange
-using the visual model.
-
-# Initial scope: first playable version
-
-The first playable version should stay deliberately small:
-
-1.  A home screen with a clear **Start Rescue** action.
-2.  A regrouping-focused problem generator.
-3.  An interactive tens-and-ones workshop.
-4.  Answer entry, hints, and worked steps.
-5.  A small set of collectible cats.
-6.  A simple fish reward.
-7.  Local save data.
-
-Defer elaborate environments, large collections, complex animations, and
-adaptive algorithms until the core learning loop has been tested with
-the child.
-
-# Development conventions
-
-- Keep math and progression logic independent of Svelte components.
-- Use descriptive function and variable names.
-- Prefer small, focused modules and components.
-- Format with Prettier before committing.
-- Add tests for math logic before building UI around it.
-- Keep content such as cats, rewards, and problem constraints in data
-  files where practical.
-- Do not introduce a backend or external service without a clear need.
-- Update this roadmap as milestones and acceptance criteria change.
-
-## Useful commands
-
-```bash
-# Install dependencies
-npm install
-
-# Start local development server
-npm run dev
-
-# Run production build
-npm run build
-
-# Preview production build
-npm run preview
-
-# Format project files
-npx prettier --write .
+```text
+src/lib/
+├── math/
+│   ├── addition/
+│   ├── subtraction/
+│   └── multiplication/
+├── learning/
+│   ├── skills.js
+│   ├── learning-state.js
+│   ├── attempt-tracker.js
+│   ├── mastery.js
+│   └── adaptive-progression.js
+├── game/
+│   ├── missions.js
+│   ├── progression.js
+│   └── rewards.js
+├── profiles/
+├── storage/
+└── components/
 ```
 
----
+Add modules as they are needed; this is a target organization, not a requirement to create empty files in advance.
 
-**Guiding principle:** Make the math understandable, make the cats
-delightful, and make progress feel rewarding.
+# Immediate next steps
+
+1. Update the roadmap and commit the revised plan.
+2. Design the skill catalog, including operation-decision skills.
+3. Write tests for attempt tracking and mastery evidence.
+4. Implement the learning tracker for the existing subtraction activities.
+5. Add simple, explainable adaptive recommendations.
+6. Build the first Operation Decision activity.
+7. Expand into addition and then multiplication, reusing the learning infrastructure.
+
+**Guiding principle:** Make the math understandable, make the cats delightful, and make progress feel rewarding.

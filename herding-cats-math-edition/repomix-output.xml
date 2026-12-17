@@ -81,6 +81,10 @@ src/
       problem-generator.js
       problem-generator.test.js
       regrouping.js
+    profiles/
+      profile-manager.js
+      ProfileSelector.svelte
+      ProfileTest.svelte
     storage/
       save-manager.js
     Counter.svelte
@@ -94,6 +98,7 @@ src/
   dev.json
   main.js
 .gitignore
+AGENTS.md
 GAME_DESIGN.md
 index.html
 jsconfig.json
@@ -302,13 +307,40 @@ export const habitats = [
 <script>
   import { fly, scale } from "svelte/transition";
 
+  /**
+   * @typedef {Object} Chunk
+   * @property {number} id
+   * @property {number} value
+   *
+   * @typedef {Object} HistoryStep
+   * @property {number} id
+   * @property {number} amount
+   * @property {number} startingValue
+   * @property {number} result
+   */
+
+  /**
+   * @typedef {Object} Props
+   * @property {number} firstNumber
+   * @property {number} secondNumber
+   * @property {() => void} onReturnToProblem
+   */
+
+  /** @type {Props} */
   let { firstNumber, secondNumber, onReturnToProblem } = $props();
 
   // Chunking state
   let nextChunkId = 0;
+  /** @type {Chunk[]} */
   let chunks = $state([]);
+
+  /** @type {number} */
   let remaining = $state(0);
+
+  /** @type {HistoryStep[]} */
   let history = $state([]);
+
+  /** @type {number | null} */
   let selectedChunkId = $state(null);
   let splitAmount = $state("");
 
@@ -344,7 +376,7 @@ export const habitats = [
   );
 
   let previewRemainder = $derived(
-    previewValid ? selectedChunk.value - previewAmount : 0,
+    selectedChunk && previewValid ? selectedChunk.value - previewAmount : 0,
   );
 
   let isGoodChunkToSubtract = $derived(
@@ -354,6 +386,10 @@ export const habitats = [
   );
 
   // Initialize or reset the workshop
+  /**
+   * @param {number} start
+   * @param {number} subtract
+   */
   function resetWorkshop(start, subtract) {
     nextChunkId = 0;
 
@@ -378,6 +414,8 @@ export const habitats = [
   });
 
   // Select a chunk
+  // Select a chunk
+  /** @param {number} id */
   function selectChunk(id) {
     selectedChunkId = selectedChunkId === id ? null : id;
 
@@ -388,6 +426,12 @@ export const habitats = [
     }
 
     const chunk = chunks.find((item) => item.id === id);
+
+    // Make sure the chunk exists before using it.
+    if (!chunk) {
+      selectedChunkId = null;
+      return;
+    }
 
     const onesNeeded = remaining % 10;
 
@@ -1372,11 +1416,17 @@ export const habitats = [
   } = $props();
 
   let isLocked = $derived(
-    group.missions.every((mission) => !availableMissions[mission.id]),
+    group.missions.every(
+      /** @param {import("../game/missions.js").Mission} mission */
+      (mission) => !availableMissions[mission.id],
+    ),
   );
 
   let isCompleted = $derived(
-    group.missions.every((mission) => completedMissions[mission.id]),
+    group.missions.every(
+      /** @param {import("../game/missions.js").Mission} mission */
+      (mission) => completedMissions[mission.id],
+    ),
   );
 </script>
 
@@ -1648,19 +1698,33 @@ export const habitats = [
 <script>
   import { scale, fly } from "svelte/transition";
 
+  /**
+   * @typedef {Object} Block
+   * @property {number} id
+   *
+   * @typedef {Object} Props
+   * @property {number} firstNumber
+   * @property {number} secondNumber
+   * @property {() => void} onReturnToProblem
+   */
+
+  /** @type {Props} */
   let { firstNumber, secondNumber, onReturnToProblem } = $props();
 
-  // Place values
-  const startTens = Math.floor(firstNumber / 10);
-  const startOnes = firstNumber % 10;
-  const subtractTens = Math.floor(secondNumber / 10);
-  const subtractOnes = secondNumber % 10;
+  // Place values — update automatically when a new problem loads.
+  let startTens = $derived(Math.floor(firstNumber / 10));
+  let startOnes = $derived(firstNumber % 10);
+  let subtractTens = $derived(Math.floor(secondNumber / 10));
+  let subtractOnes = $derived(secondNumber % 10);
 
-  const requiresRegrouping = startOnes < subtractOnes;
+  let requiresRegrouping = $derived(startOnes < subtractOnes);
 
-  // Give every block a unique identity
+  // Give every block a unique identity.
   let nextBlockId = 0;
 
+  /** @param {number} count
+   * @returns {Block[]}
+   */
   function createBlocks(count) {
     return Array.from({ length: count }, () => ({
       id: nextBlockId++,
@@ -1668,15 +1732,23 @@ export const habitats = [
   }
 
   // Working blocks
-  let tensBlocks = $state(createBlocks(startTens));
-  let onesBlocks = $state(createBlocks(startOnes));
+  /** @type {Block[]} */
+  let tensBlocks = $state([]);
 
-  //completed target blocks
+  /** @type {Block[]} */
+  let onesBlocks = $state([]);
+
+  // Completed target blocks
+  /** @type {Block[]} */
   let completedTargetTens = $state([]);
+
+  /** @type {Block[]} */
   let completedTargetOnes = $state([]);
 
   // Interaction state
+  /** @type {number | null} */
   let selectedRodId = $state(null);
+
   let exchanged = $state(false);
   let onesSubtracted = $state(false);
   let tensSubtracted = $state(false);
@@ -1690,19 +1762,6 @@ export const habitats = [
 
   let answer = $state("");
   let answerFeedback = $state("");
-
-  function checkAnswer() {
-    if (answer === "" || answer === null) {
-      answerFeedback = "Enter your answer first.";
-      return;
-    }
-
-    if (Number(answer) === firstNumber - secondNumber) {
-      answerFeedback = "That's right! You solved it!";
-    } else {
-      answerFeedback = "Not quite. Check your calculations and try again.";
-    }
-  }
 
   // Derived values
   let tens = $derived(tensBlocks.length);
@@ -1731,6 +1790,7 @@ export const habitats = [
   );
 
   // Select a ten rod that is NOT marked for subtraction
+  /** @param {number} id */
   function selectRod(id) {
     if (!canExchange) return;
 
@@ -1792,6 +1852,20 @@ export const habitats = [
     feedback = "You filled both targets! Great work!";
   }
 
+  // Check the learner's answer
+  function checkAnswer() {
+    if (answer === "") return;
+
+    const correctAnswer = firstNumber - secondNumber;
+    const submittedAnswer = Number(answer);
+
+    if (submittedAnswer === correctAnswer) {
+      answerFeedback = "Correct! You solved it! Great work! 🐱";
+    } else {
+      answerFeedback = "Not quite! Let's look at our tens and ones again.";
+    }
+  }
+
   // Reset everything
   function reset() {
     nextBlockId = 0;
@@ -1816,6 +1890,11 @@ export const habitats = [
     answer = "";
     answerFeedback = "";
   }
+
+  // Reset when a different problem is loaded.
+  $effect(() => {
+    reset();
+  });
 </script>
 
 <section class="workshop">
@@ -2979,9 +3058,15 @@ export const habitats = [
 </file>
 
 <file path="src/lib/game/game-state.svelte.js">
+//game-state.js
 import { missions } from "./missions.js";
 import { generateSubtractionProblem } from "../math/problem-generator.js";
 import { loadGame, saveGame, clearSave } from "../storage/save-manager.js";
+import {
+  initializeProfiles,
+  selectProfile,
+  getActiveProfile,
+} from "../profiles/profile-manager.js";
 
 /*
 - [ ] Create the home screen and mission screen.
@@ -3016,12 +3101,7 @@ resetMission()	Clear active mission state
  * @typedef {import("../collection/cats.js").Cat} Cat
  */
 
-/**
- * @typedef {Object} SubtractionProblem
- * @property {number} firstNumber
- * @property {number} secondNumber
- * @property {number} answer
- */
+/** @typedef {import("../math/problem-generator.js").SubtractionProblem} SubtractionProblem */
 
 // persistent player progress
 let numberFish = $state(0);
@@ -3052,7 +3132,7 @@ let firstMissionCompletion = $state(false);
 // ------------- Game functions ------------- //
 
 function saveProgress() {
-  saveGame({
+  return saveGame({
     numberFish,
     rescuedCats,
     availableMissions,
@@ -3060,6 +3140,9 @@ function saveProgress() {
   });
 }
 export function initializeGame() {
+  //Make sure profiles exist before loading progress
+  initializeProfiles();
+
   // Load saved player progress
   const savedProgress = loadGame();
 
@@ -3107,7 +3190,38 @@ export function initializeGame() {
   firstMissionCompletion = false;
 }
 
+/**
+ * Switch to another player profile.
+ * Save the current player's progress before switching.
+ */
+export function switchProfile(profileId) {
+  const activeProfile = getActiveProfile();
+
+  // Don't reset the game if the requested profile is already active.
+  if (activeProfile?.id === profileId) {
+    return true;
+  }
+
+  // Save the outgoing player's progress first.
+  if (!saveProgress()) {
+    console.warn("Profile switch cancelled: could not save progress.");
+    return false;
+  }
+
+  // Change the active profile.
+  if (!selectProfile(profileId)) {
+    console.warn("Profile switch failed: profile not found.");
+    return false;
+  }
+
+  // Load the newly selected player's progress.
+  initializeGame();
+
+  return true;
+}
+
 export function startMission(/** @type {number} */ missionId) {
+  /** @type {Mission | undefined} */
   const mission = missions.find((m) => m.id === missionId);
 
   if (!mission) {
@@ -3249,6 +3363,8 @@ export function resetGame() {
 </file>
 
 <file path="src/lib/game/missions.js">
+//missions.js file
+
 import { cats } from "../collection/cats.js";
 import { habitats } from "../collection/habitats.js";
 
@@ -3352,10 +3468,16 @@ export const missions = [
 ];
 
 /** @type {{ habitat: Habitat, missions: Mission[] }[]} */
-export const missionGroups = habitats.map((habitat) => ({
-  habitat,
-  missions: missions.filter((mission) => mission.habitat.id === habitat.id),
-}));
+export const missionGroups = habitats.map(
+  /** @param {Habitat} habitat */
+  (habitat) => ({
+    habitat,
+    missions: missions.filter(
+      /** @param {Mission} mission */
+      (mission) => mission.habitat.id === habitat.id,
+    ),
+  }),
+);
 </file>
 
 <file path="src/lib/game/progression.js">
@@ -3367,8 +3489,23 @@ export const missionGroups = habitats.map((habitat) => ({
 </file>
 
 <file path="src/lib/math/difficulty.js">
-//difficulty.js defines levels
+//difficulty.js
 
+/**
+ * @typedef {"never" | "always" | "mixed" | "standard" | "zero-ones"} RegroupingMode
+ *
+ * @typedef {Object} DifficultyLevel
+ * @property {string} name
+ * @property {RegroupingMode} regrouping
+ * @property {number} [minNumber]
+ * @property {number} [maxNumber]
+ * @property {number} [minMinuend]
+ * @property {number} [maxMinuend]
+ * @property {number} [minSubtrahend]
+ * @property {number} [maxSubtrahend]
+ */
+
+/** @type {Record<number, DifficultyLevel>} */
 export const DIFFICULTY_LEVELS = {
   1: {
     name: "Getting Comfortable",
@@ -3405,11 +3542,9 @@ export const DIFFICULTY_LEVELS = {
 <file path="src/lib/math/problem-generator.js">
 //problem-generator.js
 
-import { calculateSolution } from "./regrouping.js";
-import { DIFFICULTY_LEVELS } from "./difficulty.js";
-
 /**
  * @typedef {import("./regrouping.js").SubtractionSolution} SubtractionSolution
+ * @typedef {import("./difficulty.js").RegroupingMode} RegroupingMode
  *
  * @typedef {Object} SubtractionProblem
  * @property {number} firstNumber
@@ -3417,9 +3552,27 @@ import { DIFFICULTY_LEVELS } from "./difficulty.js";
  * @property {number} answer
  * @property {boolean} requiresRegrouping
  * @property {SubtractionSolution["steps"]} steps
+ *
+ * @typedef {Object} GenerateProblemOptions
+ * @property {number} [difficulty]
+ * @property {number} [minMinuend]
+ * @property {number} [maxMinuend]
+ * @property {number} [minSubtrahend]
+ * @property {number} [maxSubtrahend]
+ * @property {RegroupingMode} [regrouping]
+ *
+ * @typedef {Object} ProblemPair
+ * @property {number} firstNumber
+ * @property {number} secondNumber
  */
 
-/** @returns {SubtractionProblem} */
+import { calculateSolution } from "./regrouping.js";
+import { DIFFICULTY_LEVELS } from "./difficulty.js";
+
+/**
+ * @param {GenerateProblemOptions} [options]
+ * @returns {SubtractionProblem}
+ */
 export function generateSubtractionProblem({
   difficulty = 1,
   minMinuend,
@@ -3434,13 +3587,17 @@ export function generateSubtractionProblem({
     throw new Error(`Invalid difficulty level: ${difficulty}`);
   }
 
-  const firstMin = minMinuend ?? settings.minMinuend ?? settings.minNumber;
-  const firstMax = maxMinuend ?? settings.maxMinuend ?? settings.maxNumber;
-  const secondMin =
-    minSubtrahend ?? settings.minSubtrahend ?? settings.minNumber;
-  const secondMax =
-    maxSubtrahend ?? settings.maxSubtrahend ?? settings.maxNumber;
+  const firstMin =
+    minMinuend ?? settings.minMinuend ?? settings.minNumber ?? 20;
 
+  const firstMax =
+    maxMinuend ?? settings.maxMinuend ?? settings.maxNumber ?? 99;
+
+  const secondMin =
+    minSubtrahend ?? settings.minSubtrahend ?? settings.minNumber ?? 20;
+
+  const secondMax =
+    maxSubtrahend ?? settings.maxSubtrahend ?? settings.maxNumber ?? 99;
   const selectedRegrouping = regrouping ?? settings.regrouping;
 
   const validModes = ["never", "always", "mixed", "standard", "zero-ones"];
@@ -3574,8 +3731,13 @@ describe("Subtraction Problem Generator", () => {
 
   it("rejects invalid regrouping modes", () => {
     expect(() =>
-      generateSubtractionProblem({ difficulty: 1, regrouping: "invalid" }),
-    ).toThrow();
+      generateSubtractionProblem({
+        difficulty: 1,
+        regrouping: /** @type {import("./difficulty.js").RegroupingMode} */ (
+          /** @type {unknown} */ ("invalid")
+        ),
+      }),
+    ).toThrow("Invalid regrouping mode.");
   });
 });
 </file>
@@ -3696,28 +3858,812 @@ export function calculateSolution(firstNumber, secondNumber) {
 }
 </file>
 
+<file path="src/lib/profiles/profile-manager.js">
+// profile-manager.js
+
+const PROFILE_KEY = "herding-cats-math-edition-profiles";
+const PROFILE_VERSION = 1;
+
+const DEFAULT_PROFILES = [
+  {
+    id: "learner-1",
+    name: "Learner",
+    type: "learner",
+    protected: true,
+  },
+  {
+    id: "development-test",
+    name: "Development Test",
+    type: "test",
+    protected: false,
+  },
+];
+
+/**
+ * Load profile information.
+ * Create default profiles if none exist.
+ */
+export function initializeProfiles() {
+  try {
+    const savedData = localStorage.getItem(PROFILE_KEY);
+
+    if (savedData) {
+      const data = JSON.parse(savedData);
+
+      if (
+        data.version === PROFILE_VERSION &&
+        Array.isArray(data.profiles) &&
+        data.profiles.length > 0 &&
+        data.profiles.some((p) => p.id === data.activeProfileId)
+      ) {
+        const updatedProfiles = data.profiles.map((profile) => ({
+          ...profile,
+          protected: profile.protected ?? profile.type === "learner",
+        }));
+
+        const needsUpdate = data.profiles.some(
+          (profile, index) =>
+            profile.protected !== updatedProfiles[index].protected,
+        );
+
+        if (needsUpdate) {
+          data.profiles = updatedProfiles;
+          saveProfiles(data);
+        }
+
+        return data;
+      }
+    }
+  } catch (error) {
+    console.warn("Could not load profiles:", error);
+  }
+
+  const initialData = {
+    version: PROFILE_VERSION,
+    profiles: DEFAULT_PROFILES.map((profile) => ({ ...profile })),
+    activeProfileId: "learner-1",
+  };
+
+  saveProfiles(initialData);
+  return initialData;
+}
+
+/**
+ * Save profile information.
+ */
+function saveProfiles(data) {
+  try {
+    localStorage.setItem(PROFILE_KEY, JSON.stringify(data));
+    return true;
+  } catch (error) {
+    console.warn("Could not save profiles:", error);
+    return false;
+  }
+}
+
+/**
+ * Get all profiles.
+ */
+export function getProfiles() {
+  return initializeProfiles().profiles;
+}
+
+/**
+ * Get the active profile.
+ */
+export function getActiveProfile() {
+  const data = initializeProfiles();
+
+  return data.profiles.find((profile) => profile.id === data.activeProfileId);
+}
+
+/**
+ * Select an existing profile.
+ */
+export function selectProfile(profileId) {
+  const data = initializeProfiles();
+
+  const exists = data.profiles.some((profile) => profile.id === profileId);
+
+  if (!exists) return false;
+
+  data.activeProfileId = profileId;
+
+  return saveProfiles(data);
+}
+/**
+ * Create a new profile.
+ */
+export function createProfile(name, type = "learner") {
+  const data = initializeProfiles();
+
+  if (typeof name !== "string") {
+    throw new Error("Profile name must be text.");
+  }
+
+  const cleanName = name.trim();
+
+  if (!cleanName) {
+    throw new Error("Profile name cannot be empty.");
+  }
+
+  if (cleanName.length > 30) {
+    throw new Error("Profile name must be 30 characters or fewer.");
+  }
+
+  const nameAlreadyExists = data.profiles.some(
+    (profile) => profile.name.toLowerCase() === cleanName.toLowerCase(),
+  );
+
+  if (nameAlreadyExists) {
+    throw new Error("A profile with that name already exists.");
+  }
+
+  const profile = {
+    id: crypto.randomUUID(),
+    name: cleanName,
+    type,
+    protected: type === "learner",
+  };
+
+  data.profiles.push(profile);
+
+  if (!saveProfiles(data)) return null;
+
+  return profile;
+}
+
+/**
+ * Rename an existing profile.
+ */
+export function renameProfile(profileId, newName) {
+  const data = initializeProfiles();
+
+  if (typeof newName !== "string") {
+    throw new Error("Profile name must be text.");
+  }
+
+  const cleanName = newName.trim();
+
+  if (!cleanName) {
+    throw new Error("Profile name cannot be empty.");
+  }
+
+  if (cleanName.length > 30) {
+    throw new Error("Profile name must be 30 characters or fewer.");
+  }
+
+  const profile = data.profiles.find((p) => p.id === profileId);
+
+  if (!profile) return false;
+
+  const nameAlreadyExists = data.profiles.some(
+    (p) =>
+      p.id !== profileId && p.name.toLowerCase() === cleanName.toLowerCase(),
+  );
+
+  if (nameAlreadyExists) {
+    throw new Error("A profile with that name already exists.");
+  }
+
+  profile.name = cleanName;
+
+  return saveProfiles(data);
+}
+
+/**
+ * Change a profile's deletion protection.
+ */
+export function setProfileProtection(profileId, protectedState) {
+  if (typeof protectedState !== "boolean") {
+    return false;
+  }
+
+  const data = initializeProfiles();
+
+  const profile = data.profiles.find((p) => p.id === profileId);
+
+  if (!profile) return false;
+
+  profile.protected = protectedState;
+
+  return saveProfiles(data);
+}
+
+/**
+ * Delete an inactive profile and its saved game progress.
+ *
+ * Safeguards:
+ * - Cannot delete the active profile.
+ * - Cannot delete the last learner profile.
+ * - Deletes the associated game save.
+ */
+export function deleteProfile(profileId) {
+  const data = initializeProfiles();
+
+  const profile = data.profiles.find((p) => p.id === profileId);
+
+  if (!profile) {
+    return { success: false, message: "Profile not found." };
+  }
+
+  if (profileId === data.activeProfileId) {
+    return {
+      success: false,
+      message: "Switch to another profile before deleting this one.",
+    };
+  }
+
+  if (profile.protected) {
+    return {
+      success: false,
+      message: "This profile is protected. Unprotect it before deletion.",
+    };
+  }
+
+  const learnerProfiles = data.profiles.filter((p) => p.type === "learner");
+
+  if (profile.type === "learner" && learnerProfiles.length <= 1) {
+    return {
+      success: false,
+      message: "You must keep at least one learner profile.",
+    };
+  }
+
+  data.profiles = data.profiles.filter((p) => p.id !== profileId);
+
+  if (!saveProfiles(data)) {
+    return {
+      success: false,
+      message: "Could not save profile changes.",
+    };
+  }
+
+  try {
+    localStorage.removeItem(
+      `herding-cats-math-edition-save-profile-${profileId}`,
+    );
+  } catch (error) {
+    console.warn("Could not remove profile save:", error);
+  }
+
+  return {
+    success: true,
+    message: `${profile.name} was deleted.`,
+  };
+}
+</file>
+
+<file path="src/lib/profiles/ProfileSelector.svelte">
+<script>
+  // ProfileSelector.svelte
+
+  //Imports
+  import {
+    getProfiles,
+    getActiveProfile,
+    createProfile,
+    renameProfile,
+    deleteProfile,
+    setProfileProtection,
+  } from "./profile-manager.js";
+
+  import { switchProfile } from "../game/game-state.svelte.js";
+
+  //Local States
+  let profiles = $state(getProfiles());
+  let activeProfile = $state(getActiveProfile());
+  let selectedProfileId = $state(activeProfile?.id ?? "");
+
+  let newProfileName = $state("");
+  let renameName = $state(activeProfile?.name ?? "");
+  let message = $state("");
+
+  let selectedDeleteProfileId = $state("");
+  let deleteConfirmation = $state(false);
+  let deleteTargetName = $state("");
+  let deleteTargetId = $state("");
+
+  let selectedProtectionProfileId = $state("");
+
+  //props
+  let { onProfileChanged } = $props();
+
+  //functions
+  function refreshProfiles() {
+    profiles = getProfiles();
+    activeProfile = getActiveProfile();
+    selectedProfileId = activeProfile?.id ?? "";
+    renameName = activeProfile?.name ?? "";
+    selectedProtectionProfileId = profiles[0]?.id ?? "";
+
+    const inactiveProfiles = profiles.filter(
+      (profile) => profile.id !== activeProfile?.id,
+    );
+
+    selectedDeleteProfileId = inactiveProfiles[0]?.id ?? "";
+  }
+
+  function changeProfile() {
+    if (selectedProfileId === activeProfile?.id) {
+      message = "You're already using this profile.";
+      return;
+    }
+
+    const success = switchProfile(selectedProfileId);
+
+    if (success) {
+      activeProfile = getActiveProfile();
+      message = `Switched to ${activeProfile.name}.`;
+
+      // Tell Home to close any open reset confirmation.
+      onProfileChanged?.();
+    } else {
+      selectedProfileId = activeProfile?.id ?? "";
+      message = "Profile switch failed. Your current profile is unchanged.";
+    }
+  }
+
+  function addProfile() {
+    try {
+      const newProfile = createProfile(newProfileName);
+
+      if (!newProfile) {
+        message = "Could not create the profile.";
+        return;
+      }
+
+      // Switch to the new profile.
+      const success = switchProfile(newProfile.id);
+
+      refreshProfiles();
+      newProfileName = "";
+
+      if (success) {
+        message = `Created and switched to ${newProfile.name}.`;
+      } else {
+        message = `Created ${newProfile.name}, but could not switch to it.`;
+      }
+    } catch (error) {
+      message = error.message;
+    }
+  }
+
+  function updateProfileName() {
+    try {
+      const success = renameProfile(activeProfile.id, renameName);
+
+      if (success) {
+        refreshProfiles();
+        message = `Profile renamed to ${activeProfile.name}.`;
+      } else {
+        message = "Could not rename this profile.";
+      }
+    } catch (error) {
+      message = error.message;
+    }
+  }
+
+  function toggleProfileProtection() {
+    const profile = profiles.find((p) => p.id === selectedProtectionProfileId);
+
+    if (!profile) return;
+
+    const newProtectionState = !profile.protected;
+
+    const success = setProfileProtection(profile.id, newProtectionState);
+
+    if (success) {
+      refreshProfiles();
+
+      message = newProtectionState
+        ? `${profile.name} is now protected.`
+        : `${profile.name} is no longer protected.`;
+    } else {
+      message = "Could not update profile protection.";
+    }
+  }
+
+  function requestDeleteConfirmation() {
+    const profile = profiles.find((p) => p.id === selectedDeleteProfileId);
+
+    if (!profile) {
+      message = "Please select a profile to delete.";
+      return;
+    }
+
+    deleteTargetId = profile.id;
+    deleteTargetName = profile.name;
+    deleteConfirmation = true;
+    message = "";
+  }
+
+  function cancelDelete() {
+    deleteConfirmation = false;
+    deleteTargetId = "";
+    deleteTargetName = "";
+  }
+
+  function confirmDelete() {
+    const result = deleteProfile(deleteTargetId);
+
+    if (result.success) {
+      message = result.message;
+      cancelDelete();
+      refreshProfiles();
+    } else {
+      message = result.message;
+      cancelDelete();
+    }
+  }
+</script>
+
+<details class="profile-manager">
+  <summary>Parent: Manage Profiles</summary>
+
+  <div class="profile-controls">
+    <section>
+      <h3>Active Profile</h3>
+
+      <p>
+        Currently playing:
+        <strong>{activeProfile?.name ?? "Unknown"}</strong>
+      </p>
+
+      <label for="profile-select">Switch profile</label>
+
+      <select id="profile-select" bind:value={selectedProfileId}>
+        {#each profiles as profile (profile.id)}
+          <option value={profile.id}>
+            {profile.name}
+            {profile.type === "test" ? " (Development)" : ""}
+          </option>
+        {/each}
+      </select>
+
+      <button onclick={changeProfile}> Switch Profile </button>
+    </section>
+
+    <section>
+      <h3>Create Learner Profile</h3>
+
+      <label for="new-profile-name">New profile name</label>
+
+      <input
+        id="new-profile-name"
+        bind:value={newProfileName}
+        maxlength="30"
+        placeholder="Enter a name"
+      />
+
+      <button onclick={addProfile}> Create Profile </button>
+    </section>
+
+    <section>
+      <h3>Rename Active Profile</h3>
+
+      <label for="rename-profile">New name</label>
+
+      <input id="rename-profile" bind:value={renameName} maxlength="30" />
+
+      <button onclick={updateProfileName}> Rename Profile </button>
+    </section>
+
+    <section>
+      <h3>Profile Protection</h3>
+
+      <label for="protection-profile">Select profile</label>
+
+      <select id="protection-profile" bind:value={selectedProtectionProfileId}>
+        {#each profiles as profile (profile.id)}
+          <option value={profile.id}>
+            {profile.name}
+            {profile.protected ? " (Protected)" : ""}
+          </option>
+        {/each}
+      </select>
+
+      {#if profiles.find((p) => p.id === selectedProtectionProfileId)?.protected}
+        <p>🔒 This profile is protected from deletion.</p>
+
+        <button onclick={toggleProfileProtection}> Unlock Profile </button>
+      {:else}
+        <p>This profile can currently be deleted.</p>
+
+        <button onclick={toggleProfileProtection}> 🔒 Protect Profile </button>
+      {/if}
+    </section>
+
+    <section>
+      <h3>Delete Profile</h3>
+
+      <label for="delete-profile">Select profile to delete</label>
+
+      <select
+        id="delete-profile"
+        bind:value={selectedDeleteProfileId}
+        disabled={profiles.length <= 1}
+      >
+        {#each profiles.filter((p) => p.id !== activeProfile?.id) as profile (profile.id)}
+          <option value={profile.id}>
+            {profile.name}
+            {profile.type === "test" ? " (Development)" : ""}
+          </option>
+        {/each}
+      </select>
+
+      {#if deleteConfirmation}
+        <div class="delete-confirmation" role="alert">
+          <p>
+            Are you sure you want to delete
+            <strong>{deleteTargetName}</strong>?
+          </p>
+
+          <p>
+            This permanently deletes the profile and its saved game progress,
+            including rescued cats, fish, and mission progress.
+          </p>
+
+          <button onclick={cancelDelete}>Cancel</button>
+
+          <button class="delete-button" onclick={confirmDelete}>
+            Yes, Delete Profile
+          </button>
+        </div>
+      {:else}
+        <button
+          class="delete-button"
+          onclick={requestDeleteConfirmation}
+          disabled={!selectedDeleteProfileId}
+        >
+          Delete Profile
+        </button>
+      {/if}
+    </section>
+
+    {#if message}
+      <p class="message" role="status">{message}</p>
+    {/if}
+  </div>
+</details>
+
+<style>
+  .profile-manager {
+    max-width: 400px;
+    margin: 0 auto 16px;
+    text-align: left;
+  }
+
+  summary {
+    cursor: pointer;
+    font-weight: bold;
+    color: #514637;
+    padding: 10px;
+  }
+
+  .profile-controls {
+    display: grid;
+    gap: 18px;
+    padding: 12px;
+    border: 1px solid #d8d0c3;
+    border-radius: 8px;
+    background: #fffdf8;
+  }
+
+  .profile-controls section {
+    display: grid;
+    gap: 10px;
+  }
+
+  .profile-controls h3,
+  .profile-controls p {
+    margin: 0;
+  }
+
+  label {
+    font-weight: bold;
+  }
+
+  input,
+  select {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 10px;
+    border: 1px solid #b9b0a2;
+    border-radius: 6px;
+    font: inherit;
+  }
+
+  button {
+    padding: 10px 16px;
+    border: 0;
+    border-radius: 8px;
+    background: #78966b;
+    color: white;
+    font-weight: bold;
+    cursor: pointer;
+  }
+
+  button:hover {
+    background: #657f59;
+  }
+
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  summary:focus-visible {
+    outline: 3px solid #b28b45;
+    outline-offset: 3px;
+  }
+
+  .message {
+    font-size: 0.9rem;
+    color: #514637;
+  }
+
+  .delete-confirmation {
+    display: grid;
+    gap: 10px;
+    padding: 14px;
+    border: 1px solid #d8a6a0;
+    border-radius: 8px;
+    background: #fff8f5;
+  }
+
+  .delete-confirmation p {
+    line-height: 1.5;
+  }
+
+  .delete-button {
+    background: #a64d45;
+    color: white;
+  }
+
+  .delete-button:hover {
+    background: #873c36;
+  }
+
+  button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+</style>
+</file>
+
+<file path="src/lib/profiles/ProfileTest.svelte">
+<script>
+  import {
+    initializeGame,
+    switchProfile,
+    getGameState,
+  } from "../game/game-state.svelte.js";
+
+  let message = $state("");
+
+  function testLearner() {
+    initializeGame();
+    message = JSON.stringify(getGameState(), null, 2);
+  }
+
+  function testDevelopment() {
+    const success = switchProfile("development-test");
+
+    message = success
+      ? JSON.stringify(getGameState(), null, 2)
+      : "Profile switch failed.";
+  }
+
+  function testReturn() {
+    const success = switchProfile("learner-1");
+
+    message = success
+      ? JSON.stringify(getGameState(), null, 2)
+      : "Profile switch failed.";
+  }
+</script>
+
+<div>
+  <h2>Profile Testing</h2>
+
+  <button onclick={testLearner}>Load Learner</button>
+  <button onclick={testDevelopment}>Switch to Test</button>
+  <button onclick={testReturn}>Return to Learner</button>
+
+  <pre>{message}</pre>
+</div>
+</file>
+
 <file path="src/lib/storage/save-manager.js">
-const SAVE_KEY = "herding-cats-math-edition-save";
+// save-manager.js
+
+import { getActiveProfile } from "../profiles/profile-manager.js";
+
+const LEGACY_SAVE_KEY = "herding-cats-math-edition-save";
+const SAVE_KEY_PREFIX = "herding-cats-math-edition-save-profile-";
+const MIGRATION_KEY = "herding-cats-math-edition-legacy-migrated";
 const SAVE_VERSION = 1;
 
 /**
- * Load saved player progress.
+ * Get the storage key for the active profile.
+ */
+function getProfileSaveKey() {
+  const profile = getActiveProfile();
+
+  if (!profile) {
+    throw new Error("No active profile selected.");
+  }
+
+  return `${SAVE_KEY_PREFIX}${profile.id}`;
+}
+
+/**
+ * Check whether saved data uses a supported format.
+ */
+function isValidSave(save) {
+  return (
+    save &&
+    save.version === SAVE_VERSION &&
+    save.progress &&
+    typeof save.progress === "object" &&
+    !Array.isArray(save.progress)
+  );
+}
+
+/**
+ * Migrate the existing save into the default learner profile.
+ * The original save is never deleted or modified.
+ */
+function migrateLegacySave(profileSaveKey, profile) {
+  if (profile.id !== "learner-1") return;
+
+  try {
+    const migrationComplete = localStorage.getItem(MIGRATION_KEY);
+
+    if (migrationComplete === "true") return;
+
+    const existingProfileSave = localStorage.getItem(profileSaveKey);
+
+    if (existingProfileSave) {
+      localStorage.setItem(MIGRATION_KEY, "true");
+      return;
+    }
+
+    const legacyData = localStorage.getItem(LEGACY_SAVE_KEY);
+
+    if (legacyData) {
+      const legacySave = JSON.parse(legacyData);
+
+      if (isValidSave(legacySave)) {
+        localStorage.setItem(profileSaveKey, legacyData);
+      }
+    }
+
+    // Mark migration complete even if no legacy save existed.
+    // This prevents a future reset from restoring old progress.
+    localStorage.setItem(MIGRATION_KEY, "true");
+  } catch (error) {
+    console.warn("Could not migrate legacy save:", error);
+  }
+}
+
+/**
+ * Load saved player progress for the active profile.
  * Returns null if no valid save exists.
  */
 export function loadGame() {
   try {
-    const savedData = localStorage.getItem(SAVE_KEY);
+    const profile = getActiveProfile();
+    const profileSaveKey = getProfileSaveKey();
+
+    migrateLegacySave(profileSaveKey, profile);
+
+    const savedData = localStorage.getItem(profileSaveKey);
 
     if (!savedData) return null;
 
     const save = JSON.parse(savedData);
 
-    // Make sure this save uses a supported format.
-    if (
-      save.version !== SAVE_VERSION ||
-      !save.progress ||
-      typeof save.progress !== "object"
-    ) {
+    if (!isValidSave(save)) {
       return null;
     }
 
@@ -3729,7 +4675,7 @@ export function loadGame() {
 }
 
 /**
- * Save player progress.
+ * Save player progress for the active profile.
  */
 export function saveGame(progress) {
   try {
@@ -3738,7 +4684,8 @@ export function saveGame(progress) {
       progress,
     };
 
-    localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+    localStorage.setItem(getProfileSaveKey(), JSON.stringify(save));
+
     return true;
   } catch (error) {
     console.warn("Could not save game progress:", error);
@@ -3747,11 +4694,20 @@ export function saveGame(progress) {
 }
 
 /**
- * Delete saved player progress.
+ * Delete saved progress for the active profile only.
  */
 export function clearSave() {
   try {
-    localStorage.removeItem(SAVE_KEY);
+    const profile = getActiveProfile();
+
+    // Prevent a reset from causing the legacy save
+    // to be migrated back into the learner profile.
+    if (profile.id === "learner-1") {
+      localStorage.setItem(MIGRATION_KEY, "true");
+    }
+
+    localStorage.removeItem(getProfileSaveKey());
+
     return true;
   } catch (error) {
     console.warn("Could not clear saved game progress:", error);
@@ -3770,9 +4726,12 @@ export function clearSave() {
 
 <file path="src/routes/Home.svelte">
 <script>
+  //Home.svelte
   import MissionCard from "../lib/components/MissionCard.svelte";
   import { missionGroups } from "../lib/game/missions.js";
   import { getGameState, resetGame } from "../lib/game/game-state.svelte.js";
+  import ProfileSelector from "../lib/profiles/ProfileSelector.svelte";
+  import { getActiveProfile } from "../lib/profiles/profile-manager.js";
 
   let { onStartMission, onOpenSanctuary } = $props();
 
@@ -3780,9 +4739,39 @@ export function clearSave() {
 
   let showResetConfirmation = $state(false);
 
+  let resetProfileId = $state(null);
+  let resetProfileName = $state("");
+  let resetMessage = $state("");
+
+  function requestResetConfirmation() {
+    const profile = getActiveProfile();
+
+    resetProfileId = profile?.id ?? null;
+    resetProfileName = profile?.name ?? "Unknown profile";
+    resetMessage = "";
+    showResetConfirmation = true;
+  }
+
   function confirmReset() {
+    const currentProfile = getActiveProfile();
+
+    // Don't reset a different profile if the active profile changed.
+    if (currentProfile?.id !== resetProfileId) {
+      resetMessage =
+        "The active profile changed. Please review the reset before continuing.";
+      showResetConfirmation = false;
+      return;
+    }
+
     resetGame();
     showResetConfirmation = false;
+  }
+
+  function cancelReset() {
+    showResetConfirmation = false;
+    resetProfileId = null;
+    resetProfileName = "";
+    resetMessage = "";
   }
 
   /** @param {number} missionId */
@@ -3835,29 +4824,24 @@ export function clearSave() {
   </main>
 
   <footer class="parent-controls">
+    <ProfileSelector onProfileChanged={cancelReset} />
+
     {#if showResetConfirmation}
       <div class="reset-confirmation" role="alert">
         <p>
-          Are you sure you want to reset the game? This will release all rescued
-          cats, fish, and reset mission progress.
+          Are you sure you want to reset <strong>{resetProfileName}</strong>?
+          This will release all rescued cats, remove their fish, and reset their
+          mission progress. Other profiles will not be affected.
         </p>
 
-        <button
-          class="cancel-reset"
-          onclick={() => (showResetConfirmation = false)}
-        >
-          Cancel
-        </button>
+        <button class="cancel-reset" onclick={cancelReset}> Cancel </button>
 
         <button class="confirm-reset" onclick={confirmReset}>
           Yes, reset game
         </button>
       </div>
     {:else}
-      <button
-        class="reset-option"
-        onclick={() => (showResetConfirmation = true)}
-      >
+      <button class="reset-option" onclick={requestResetConfirmation}>
         Parent: Reset Game
       </button>
     {/if}
@@ -4147,6 +5131,8 @@ export function clearSave() {
 
 <file path="src/routes/RescueMission.svelte">
 <script>
+  //RescueMission.svelte
+
   import {
     getGameState,
     submitAnswer,
@@ -4155,30 +5141,41 @@ export function clearSave() {
 
   import RegroupingWorkshop from "../lib/components/RegroupingWorkshop.svelte";
   import ChunkingWorkshop from "../lib/components/ChunkingWorkshop.svelte";
-  import { missions } from "../lib/game/missions.js";
   import CatPortrait from "../lib/components/CatPortrait.svelte";
 
-  //props
+  // Props
+  /** @type {{ onReturnHome: () => void }} */
   let { onReturnHome } = $props();
 
-  //states
+  // State
   let game = $derived(getGameState());
   let answer = $state("");
+  /** @type {"regrouping" | "chunking" | null} */
   let activeWorkshop = $state(null);
 
+  /** @type {HTMLInputElement | undefined} */
   let answerInput = $state();
 
-  //buttons
-  let workshopButton = $state();
+  // Button references
+  /** @type {HTMLButtonElement | undefined} */
   let closeButton = $state();
+
+  /** @type {HTMLButtonElement | undefined} */
   let regroupingButton = $state();
+
+  /** @type {HTMLButtonElement | undefined} */
   let chunkingButton = $state();
+
+  /** @type {HTMLButtonElement | undefined} */
   let lastWorkshopButton = $state();
+
+  /** @type {HTMLButtonElement | undefined} */
   let returnHomeButton = $state();
 
-  //derived
+  // Derived values
   let isLastProblem = $derived(
-    game.problemsCompleted >= game.currentMission.problemCount - 1,
+    game.currentMission !== null &&
+      game.problemsCompleted >= game.currentMission.problemCount - 1,
   );
 
   let actionButtonLabel = $derived(
@@ -4189,9 +5186,15 @@ export function clearSave() {
       : "Check Answer",
   );
 
+  // Focus management
   $effect(() => {
     game.currentProblem;
-    answerInput?.focus();
+
+    const isMobile = window.matchMedia("(max-width: 600px)").matches;
+
+    if (!isMobile) {
+      answerInput?.focus();
+    }
   });
 
   $effect(() => {
@@ -4206,6 +5209,8 @@ export function clearSave() {
     }
   });
 
+  // Answer submission
+  /** @param {SubmitEvent} event */
   function handleSubmit(event) {
     event.preventDefault();
 
@@ -4225,6 +5230,8 @@ export function clearSave() {
     completeProblem();
   }
 
+  // Workshop controls
+  /** @param {"regrouping" | "chunking"} workshop */
   function openWorkshop(workshop) {
     lastWorkshopButton =
       workshop === "regrouping" ? regroupingButton : chunkingButton;
@@ -4237,12 +5244,22 @@ export function clearSave() {
     lastWorkshopButton?.focus();
   }
 
+  /** @param {KeyboardEvent} event */
   function handleKey(event) {
     if (event.key === "Escape" && activeWorkshop) {
       closeWorkshop();
     }
   }
+
+  /** @param {MouseEvent} event */
+  function handleBackdropClick(event) {
+    if (event.target === event.currentTarget) {
+      closeWorkshop();
+    }
+  }
 </script>
+
+//RescueMission.svelte
 
 <svelte:head>
   <title>Rescue Mission</title>
@@ -4269,7 +5286,7 @@ export function clearSave() {
       {/if}
     </header>
 
-    {#if game.missionComplete}
+    {#if game.missionComplete && game.currentMission}
       <div class="mission-complete">
         <h2>Mission Complete!</h2>
 
@@ -4293,7 +5310,7 @@ export function clearSave() {
           Return Home
         </button>
       </div>
-    {:else if game.currentProblem}
+    {:else if game.currentProblem && game.currentMission}
       <div class="problem">
         <h2>
           {game.currentProblem.firstNumber} -
@@ -4355,15 +5372,11 @@ export function clearSave() {
   </div>
 </section>
 
-{#if activeWorkshop}
+{#if activeWorkshop && game.currentProblem}
   <div
     class="workshop-backdrop"
     role="presentation"
-    onclick={(event) => {
-      if (event.target === event.currentTarget) {
-        closeWorkshop();
-      }
-    }}
+    onclick={handleBackdropClick}
   >
     <div
       class="workshop-window"
@@ -4667,8 +5680,8 @@ export function clearSave() {
   --shadow:
     rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
 
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
+  --sans: system-ui, "Segoe UI", Roboto, sans-serif;
+  --heading: system-ui, "Segoe UI", Roboto, sans-serif;
   --mono: ui-monospace, Consolas, monospace;
 
   font: 18px/145% var(--sans);
@@ -4935,7 +5948,7 @@ code {
 
   &::before,
   &::after {
-    content: '';
+    content: "";
     position: absolute;
     top: -4.5px;
     border: 5px solid transparent;
@@ -4948,6 +5961,76 @@ code {
   &::after {
     right: 0;
     border-right-color: var(--border);
+  }
+
+  /* Mobile portrait layout */
+  @media (max-width: 600px) {
+    .mission-scene {
+      min-height: 100svh;
+      padding: 8px;
+    }
+
+    .mission-content {
+      margin: 4px auto;
+      padding: 12px;
+      border-radius: 14px;
+    }
+
+    .mission-content header h1 {
+      font-size: 1.6rem;
+      margin: 4px 0 8px;
+      letter-spacing: normal;
+    }
+
+    .mission-content header p {
+      font-size: 0.9rem;
+      line-height: 1.3;
+      margin-bottom: 4px;
+    }
+
+    .mission-content header button {
+      padding: 8px 14px;
+    }
+
+    .problem {
+      margin-top: 10px;
+      padding: 12px;
+    }
+
+    .problem h2 {
+      font-size: 2rem;
+      margin: 4px 0 12px;
+    }
+
+    .answer-controls label {
+      margin-bottom: 4px;
+    }
+
+    .answer-controls input {
+      font-size: 1.25rem;
+      padding: 10px;
+      min-height: 48px;
+    }
+
+    .answer-controls .action-button {
+      margin-top: 8px;
+      padding: 12px;
+      min-height: 48px;
+    }
+
+    .workshop-buttons {
+      margin-top: 12px;
+      gap: 8px;
+    }
+
+    .workshop-button {
+      padding: 10px;
+    }
+
+    .problem > p {
+      font-size: 0.85rem;
+      margin-top: 10px;
+    }
   }
 }
 </file>
@@ -5040,6 +6123,78 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+</file>
+
+<file path="AGENTS.md">
+# AI Development Instructions — Herding Cats: Math Edition
+
+## Project Overview
+
+Herding Cats: Math Edition is a browser-based math learning game built with Svelte and JavaScript.
+
+The target learner is approximately 7–8 years old. The game emphasizes conceptual understanding, visual learning, encouragement, and adaptive progression.
+
+## General Coding Rules
+
+1. Use JavaScript unless there is an explicit reason to introduce TypeScript.
+2. Use JSDoc annotations to document function parameters, return values, object structures, and component props where appropriate.
+3. Avoid implicit `any` types and ambiguous variable types.
+4. Prefer explicit typing when it improves readability, editor support, or error detection.
+5. Use `const` by default and `let` only when reassignment is required.
+6. Follow existing project naming and formatting conventions.
+7. Do not introduce unnecessary dependencies.
+
+## Svelte Rules
+
+1. Use Svelte 5 conventions consistently.
+2. Use explicit prop definitions and JSDoc documentation where appropriate.
+3. Preserve reactivity when working with component props and state.
+4. Avoid referencing initial prop values when a reactive reference is required.
+5. Keep components focused and reusable.
+6. Separate presentation from business logic.
+
+## Architecture Rules
+
+1. Math calculations belong in the math module.
+2. Game progression and rewards belong in the game module.
+3. Reusable UI components should not independently implement game rules.
+4. Avoid duplicating existing functionality.
+5. Check existing modules before creating new functions.
+
+## Math and Learning Rules
+
+1. Never assume a learner understands regrouping without demonstrating it.
+2. Preserve mathematical correctness and non-negative answer constraints where applicable.
+3. Keep visual representations consistent with actual mathematical values.
+4. Provide worked examples and optional hints.
+5. Do not introduce timers, streaks, or punitive feedback.
+6. Support gradual progression and adaptive difficulty.
+
+## Testing Rules
+
+1. Add or update tests when changing mathematical logic.
+2. Test normal cases, edge cases, and invalid inputs.
+3. Never weaken or remove tests simply to make them pass.
+4. Run relevant tests and the production build after significant changes.
+5. Report any tests that could not be executed.
+
+## Development Workflow
+
+Before making changes:
+
+1. Inspect the existing implementation.
+2. Identify related components, functions, and tests.
+3. Reuse existing architecture where possible.
+4. Explain significant architectural changes before implementing them.
+
+After making changes:
+
+1. Check for TypeScript/JSDoc and Svelte warnings.
+2. Run relevant tests.
+3. Verify the production build.
+4. Summarize changed files and explain any new dependencies.
+
+Do not silently rewrite unrelated code or introduce architectural changes without justification.
 </file>
 
 <file path="GAME_DESIGN.md">
@@ -6096,49 +7251,114 @@ numbers can be regrouped without changing their value.
 </file>
 
 <file path="README.md">
-# Svelte + Vite
+# Herding Cats: Math Edition
 
-This template should help get you started developing with Svelte in Vite.
+A browser-based math learning game built with Svelte and Vite.
 
-## Recommended IDE Setup
+Herding Cats uses visual learning, interactive math activities, and a whimsical cat-rescue theme to help young learners develop mathematical understanding and confidence.
 
-[VS Code](https://code.visualstudio.com/) + [Svelte](https://marketplace.visualstudio.com/items?itemName=svelte.svelte-vscode).
+## Project Goals
 
-## Need an official Svelte framework?
+- Teach mathematical concepts through interactive visual representations.
+- Support adaptive learning and gradual difficulty progression.
+- Encourage exploration without timers, streaks, or punitive feedback.
+- Provide optional hints and worked examples.
+- Make math practice engaging through cat collection, rescue missions, and sanctuary development.
 
-Check out [SvelteKit](https://github.com/sveltejs/kit#readme), which is also powered by Vite. Deploy anywhere with its serverless-first approach and adapt to various platforms, with out of the box support for TypeScript, SCSS, and Less, and easily-added support for mdsvex, GraphQL, PostCSS, Tailwind CSS, and more.
+## Technology
 
-## Technical considerations
+- **Framework:** Svelte 5
+- **Build tool:** Vite
+- **Language:** JavaScript with JSDoc type annotations
+- **Type checking:** TypeScript compiler with `checkJs`
+- **Formatting:** Prettier
+- **Development environment:** VS Code
 
-**Why use this over SvelteKit?**
+This project uses Svelte directly with Vite rather than SvelteKit. Routing and application state are managed within the application.
 
-- It brings its own routing solution which might not be preferable for some users.
-- It is first and foremost a framework that just happens to use Vite under the hood, not a Vite app.
+## Getting Started
 
-This template contains as little as possible to get started with Vite + Svelte, while taking into account the developer experience with regards to HMR and intellisense. It demonstrates capabilities on par with the other `create-vite` templates and is a good starting point for beginners dipping their toes into a Vite + Svelte project.
+### Requirements
 
-Should you later need the extended capabilities and extensibility provided by SvelteKit, the template has been structured similarly to SvelteKit so that it is easy to migrate.
+- Node.js
+- npm
+- Visual Studio Code (recommended)
+- Svelte extension for VS Code
 
-**Why include `.vscode/extensions.json`?**
+### Installation
 
-Other templates indirectly recommend extensions via the README, but this file allows VS Code to prompt the user to install the recommended extension upon opening the project.
+Clone the repository and install dependencies:
 
-**Why enable `checkJs` in the JS template?**
-
-It is likely that most cases of changing variable types in runtime are likely to be accidental, rather than deliberate. This provides advanced typechecking out of the box. Should you like to take advantage of the dynamically-typed nature of JavaScript, it is trivial to change the configuration.
-
-**Why is HMR not preserving my local component state?**
-
-HMR state preservation comes with a number of gotchas! It has been disabled by default in both `svelte-hmr` and `@sveltejs/vite-plugin-svelte` due to its often surprising behavior. You can read the details [here](https://github.com/sveltejs/svelte-hmr/tree/master/packages/svelte-hmr#preservation-of-local-state).
-
-If you have state that's important to retain within a component, consider creating an external store which would not be replaced by HMR.
-
-```js
-// store.js
-// An extremely simple external store
-import { writable } from 'svelte/store'
-export default writable(0)
+```bash
+npm install
 ```
+
+### Development
+
+Start the local development server:
+
+```bash
+npm run dev
+```
+
+### Production Build
+
+```bash
+npm run build
+```
+
+Preview the production build:
+
+```bash
+npm run preview
+```
+
+## Project Structure
+
+```text
+src/
+├── lib/
+│   ├── collection/   # Cats, habitats, and inventory
+│   ├── game/         # Missions, progression, and rewards
+│   ├── math/         # Math logic and problem generation
+│   ├── storage/      # Save management
+│   └── components/   # Reusable UI components
+│
+├── routes/           # Application screens
+└── game-state.js     # Shared game state
+```
+
+_The structure above describes the intended organization; update it as the project evolves._
+
+## Development Standards
+
+- Use JavaScript rather than TypeScript unless there is a specific reason to change.
+- Use JSDoc annotations to document function parameters, return values, and complex object structures.
+- Maintain compatibility with Svelte 5.
+- Keep mathematical logic separate from UI components.
+- Write automated tests for mathematical functionality.
+- Prefer reusable functions and components over duplicated logic.
+- Preserve accessibility and keyboard interaction.
+
+See `AGENTS.md` for detailed coding conventions and instructions for AI coding assistants.
+
+## Current Development Focus
+
+The application is being developed incrementally.
+
+Current and planned learning activities include:
+
+- Two-digit subtraction with regrouping.
+- Visual tens-and-ones manipulation.
+- Addition.
+- Multiplication.
+- Understanding when to add versus subtract.
+
+Game progression includes missions, rewards, cat rescues, and a growing sanctuary.
+
+## License
+
+Project licensing to be determined.
 </file>
 
 <file path="ROADMAP.md">
@@ -8405,13 +9625,14 @@ export default {}
 </file>
 
 <file path="vite.config.js">
-import { svelte } from '@sveltejs/vite-plugin-svelte'
-import { defineConfig } from 'vite'
+import { svelte } from "@sveltejs/vite-plugin-svelte";
+import { defineConfig } from "vite";
 
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [svelte()],
-})
+  base: "/herding-cats-math-edition/",
+});
 </file>
 
 </files>
