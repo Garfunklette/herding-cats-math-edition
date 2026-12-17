@@ -7,6 +7,7 @@ import {
   selectProfile,
   getActiveProfile,
 } from "../profiles/profile-manager.js";
+import { recordLearningEvidence } from "../learning/evidence.js";
 
 /*
 - [ ] Create the home screen and mission screen.
@@ -221,7 +222,22 @@ export function submitAnswer(/** @type {string | number} */ value) {
     return;
   }
 
-  if (submittedAnswer === currentProblem.answer) {
+  const correct = submittedAnswer === currentProblem.answer;
+
+  recordLearningEvidence({
+    skillId: currentProblem.requiresRegrouping
+      ? "subtraction-two-digit-regrouping"
+      : "subtraction-two-digit-no-regrouping",
+    activityId: "subtraction-mission",
+    problemId: `sub-${currentProblem.firstNumber}-${currentProblem.secondNumber}`,
+    correct,
+    hintsUsed: 0,
+    usedWorkedExample: false,
+    usedVisualAid: false,
+    attempts: 1,
+  });
+
+  if (correct) {
     answerFeedback = "Great work!  You got it!";
     answerCorrect = true;
   } else {
