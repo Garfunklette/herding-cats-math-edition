@@ -1,5 +1,9 @@
 <script>
+  //RegroupingWorkshop.svelte
+
   import { scale, fly } from "svelte/transition";
+
+  import { recordLearningEvidence } from "../learning/evidence.js";
 
   /**
    * @typedef {Object} Block
@@ -58,6 +62,9 @@
 
   let showHint = $state(false);
   let showWorkedExample = $state(false);
+  let hintsUsed = $state(0);
+  let usedWorkedExample = $state(false);
+  let answerRecorded = $state(false);
 
   let feedback = $state("Let's look at the ones first.");
 
@@ -155,14 +162,27 @@
     feedback = "You filled both targets! Great work!";
   }
 
-  // Check the learner's answer
+  // Check the learner's answer and record learning evidence.
   function checkAnswer() {
-    if (answer === "") return;
+    if (answer === "" || answerRecorded) return;
 
     const correctAnswer = firstNumber - secondNumber;
     const submittedAnswer = Number(answer);
+    const correct = submittedAnswer === correctAnswer;
 
-    if (submittedAnswer === correctAnswer) {
+    recordLearningEvidence({
+      skillId: "subtraction-two-digit-regrouping",
+      activityId: "regrouping-workshop",
+      problemId: `sub-${firstNumber}-${secondNumber}`,
+      correct,
+      hintsUsed,
+      usedWorkedExample,
+      usedVisualAid: true,
+      attempts: 1,
+    });
+
+    if (correct) {
+      answerRecorded = true;
       answerFeedback = "Correct! You solved it! Great work! 🐱";
     } else {
       answerFeedback = "Not quite! Let's look at our tens and ones again.";
@@ -192,6 +212,10 @@
 
     answer = "";
     answerFeedback = "";
+
+    hintsUsed = 0;
+    usedWorkedExample = false;
+    answerRecorded = false;
   }
 
   // Reset when a different problem is loaded.
@@ -233,7 +257,7 @@
         <button
           class="action-button"
           onclick={checkAnswer}
-          disabled={answer === "" || answer === null}
+          disabled={answer === "" || answer === null || answerRecorded}
         >
           Check answer
         </button>
@@ -536,13 +560,28 @@
 
       <!--HINTS and HELP -->
       <div class="help-actions">
-        <button class="secondary" onclick={() => (showHint = !showHint)}>
+        <button
+          class="secondary"
+          onclick={() => {
+            showHint = !showHint;
+
+            if (showHint) {
+              hintsUsed += 1;
+            }
+          }}
+        >
           {showHint ? "Hide hint" : "Show hint"}
         </button>
 
         <button
           class="secondary"
-          onclick={() => (showWorkedExample = !showWorkedExample)}
+          onclick={() => {
+            showWorkedExample = !showWorkedExample;
+
+            if (showWorkedExample) {
+              usedWorkedExample = true;
+            }
+          }}
         >
           {showWorkedExample ? "Hide example" : "Worked example"}
         </button>
